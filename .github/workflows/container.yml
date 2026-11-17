@@ -1,0 +1,117 @@
+name: Test and publish container
+
+on:
+  pull_request:
+    branches: [main, develop]
+  push:
+    branches: [main, develop]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Serialize runs per branch; dev and prod remain independent.
+concurrency:
+  group: container-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  test:
+    name: Build and smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out source
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Build application image
+        env:
+          SOURCE_URL: ${{ github.server_url }}/${{ github.repository }}
+          REVISION: ${{ github.sha }}
+        run: |
+          docker build --pull \
+            --label "org.opencontainers.image.source=$SOURCE_URL" \
+            --label "org.opencontainers.image.revision=$REVISION" \
+            --tag socialgym:test .
+
+      - name: Test the running container
+        run: node scripts/smoke-test.mjs socialgym:test
+
+      - name: Save the tested image
+        if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop')
+        run: docker save --output /tmp/socialgym-image.tar socialgym:test
+
+      - name: Pass tested image to publishing job
+        if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop')
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: tested-container
+          path: /tmp/socialgym-image.tar
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+
+  publish:
+    name: Publish tested image to GHCR
+    needs: test
+    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Download the exact image that passed tests
+        uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
+        with:
+          name: tested-container
+          path: /tmp/container
+
+      - name: Load tested image
+        run: docker load --input /tmp/container/socialgym-image.tar
+
+      - name: Log in to GHCR
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publish commit tag and environment tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPOSITORY: ${{ github.repository }}
+          GH_API_URL: ${{ github.api_url }}
+          IMAGE_OWNER: ${{ github.repository_owner }}
+          BRANCH: ${{ github.ref_name }}
+          REVISION: ${{ github.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          IMAGE="ghcr.io/${IMAGE_OWNER,,}/socialgym"
+          if [[ "$BRANCH" == "main" ]]; then TAG=prod; else TAG=dev; fi
+
+          # Superseded builds must not move an environment tag backwards.
+          HEAD_SHA=$(curl --fail --silent --show-error \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "$GH_API_URL/repos/$GH_REPOSITORY/git/ref/heads/$BRANCH" \
+            | jq -r '.object.sha')
+          if [[ "$HEAD_SHA" != "$REVISION" ]]; then
+            echo "A newer commit exists on $BRANCH; skipping publication." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          docker tag socialgym:test "$IMAGE:sha-$REVISION"
+          docker tag socialgym:test "$IMAGE:$TAG"
+          docker push "$IMAGE:sha-$REVISION"
+          docker push "$IMAGE:$TAG"
+          {
+            echo "### Published tested image"
+            echo "- Environment: \`$IMAGE:$TAG\`"
+            echo "- Commit: \`$IMAGE:sha-$REVISION\`"
+            echo '- Registry reference:'
+            docker inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$IMAGE:$TAG"
+          } >> "$GITHUB_STEP_SUMMARY"
