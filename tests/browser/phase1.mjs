@@ -41,17 +41,57 @@ export async function runBrowserTests({ base, cookie, origin }) {
       assert(Math.abs(box.y + box.height / 2 - viewport.height / 2) <= 2, "Modal is vertically centered");
       assert(box.x >= 0 && box.y >= 0 && box.x + box.width <= viewport.width && box.y + box.height <= viewport.height, "Modal fits the viewport");
     }
+    async function reviewRoutine() {
+      for(let i=0;i<31;i++) {
+        const review=page.getByRole("button",{name:"Review",exact:true});
+        if(await review.count()) {await review.click();return;}
+        await page.getByRole("button",{name:"Next",exact:true}).click();
+      }
+      assert.fail("Wizard must reach review");
+    }
+    let checkedCancel=false;
     async function addLift(query, name) {
+      const before=await page.locator(".builder-lift").count();
       await page.getByRole("button", { name: "Add exercise", exact: true }).click();
       await page.getByLabel("Search lifts").fill(query);
       await page.getByRole("dialog").getByRole("button", { name: new RegExp(`^${name}`) }).click();
+      if(!checkedCancel) {
+        checkedCancel=true;
+        await page.getByRole("dialog").getByRole("button",{name:"Cancel",exact:true}).click();
+        assert.equal(await page.locator(".builder-lift").count(),before,"Cancelling settings does not add a lift");
+        await page.getByRole("button",{name:"Add exercise",exact:true}).click();
+        await page.getByLabel("Search lifts").fill(query);
+        await page.getByRole("dialog").getByRole("button",{name:new RegExp(`^${name}`)}).click();
+      }
     }
     async function settings(name, load, kind = "resistance") {
-      await page.getByRole("button", { name: `Settings for ${name}`, exact: true }).click();
+      await page.getByRole("dialog").getByRole("heading",{name,exact:true}).waitFor();
       await checkModalPosition();
-      await page.getByLabel("Start weight", { exact: true }).fill(String(load));
+      const add=page.getByRole("dialog").getByRole("button",{name:"Add",exact:true});
+      for(const label of ["Weight step","Sets","Reps","Start weight"]) assert.equal(await page.getByLabel(label,{exact:true}).inputValue(),"",`${label} starts blank`);
+      assert.equal(await page.getByLabel("Rest, seconds",{exact:true}).inputValue(),"120");
+      assert(await add.isDisabled(),"Blank fields disable Add");
+      if(name==="Barbell bench press") {
+        await page.setViewportSize({width:390,height:844});
+        await checkModalPosition();
+        await page.screenshot({path:".runtime/test-results/add-lift-blank-390.png",fullPage:false});
+        await page.setViewportSize({width:1440,height:1050});
+      }
+      for(const label of ["Sets","Reps","Rest, seconds"]) assert.equal(await page.getByLabel(label,{exact:true}).getAttribute("inputmode"),"numeric");
+      for(const label of ["Weight step","Start weight"]) assert.equal(await page.getByLabel(label,{exact:true}).getAttribute("inputmode"),"decimal");
+      const entries={"Weight step":"2.5",Sets:"3",Reps:"8","Start weight":String(load),"Rest, seconds":"120"};
+      for(const [label,value] of Object.entries(entries)) await page.getByLabel(label,{exact:true}).fill(value);
+      for(const [label,value] of Object.entries(entries)) {
+        await page.getByLabel(label,{exact:true}).fill("");assert(await add.isDisabled(),`${label} is required`);
+        await page.getByLabel(label,{exact:true}).fill(value);
+      }
+      for(const label of ["Sets","Reps","Rest, seconds"]) {
+        await page.getByLabel(label,{exact:true}).fill("1.5");assert(await add.isDisabled(),`${label} rejects decimals`);
+        await page.getByLabel(label,{exact:true}).fill(entries[label]);
+      }
       await page.getByLabel("Weight type", { exact: true }).selectOption(kind);
-      await page.getByRole("dialog").getByRole("button", { name: "Save", exact: true }).click();
+      assert(await add.isEnabled());
+      await add.click();
     }
     await page.goto(`${base}/plan`);
     await page.getByRole("heading", { name: "No plan yet", exact: true }).waitFor();
@@ -60,10 +100,11 @@ export async function runBrowserTests({ base, cookie, origin }) {
     const manifestResponse = await context.request.get(new URL(manifestUrl, base).href);
     assert.equal(manifestResponse.status(), 200);
     const manifest = await manifestResponse.json();
-    assert.equal(manifest.name, "SocialGym");
+    assert.equal(manifest.name, "GymTracker");
     assert.equal(manifest.display, "standalone");
     assert.equal(manifest.start_url, "/workout");
     assert(manifest.icons.some(icon => icon.sizes === "192x192"));
+    assert(manifest.icons.every(icon => icon.src.includes("gt-blue-")),"Install icons use new blue asset URLs");
     assert(manifest.icons.some(icon => icon.sizes === "512x512"));
     for (const icon of manifest.icons) {
       const response = await context.request.get(new URL(icon.src, base).href);
@@ -75,11 +116,43 @@ export async function runBrowserTests({ base, cookie, origin }) {
     assert.equal((await (await context.request.get(`${base}/api/training`)).json()).profile.goal, "strength", "Pre-login setup initializes a new profile");
     await page.getByRole("button", { name: "Create plan", exact: true }).click();
     await page.getByLabel("Plan name", { exact: true }).fill("Weekly A");
+    assert.equal(await page.getByLabel("Days",{exact:true}).inputValue(),"7");
+    assert.equal(await page.getByLabel("Day type",{exact:true}).count(),0,"First step only asks for routine details");
+    await page.setViewportSize({width:390,height:844});
+    await page.screenshot({path:".runtime/test-results/routine-wizard-setup.png",fullPage:true});
+    await page.getByRole("button",{name:"Next",exact:true}).click();
+    await page.getByLabel("Day type",{exact:true}).selectOption("Upper");
+    await page.getByRole("button",{name:"Back",exact:true}).click();
+    assert.equal(await page.getByLabel("Plan name",{exact:true}).inputValue(),"Weekly A");
+    await page.getByLabel("Days",{exact:true}).fill("8");
+    await page.getByRole("button",{name:"Next",exact:true}).click();
+    assert.equal(await page.getByLabel("Day type",{exact:true}).inputValue(),"Upper","Changing duration keeps the first day");
+    for(let i=0;i<7;i++) await page.getByRole("button",{name:"Next",exact:true}).click();
+    await page.getByLabel("Day type",{exact:true}).selectOption("Lower");
+    await page.getByRole("button",{name:"Routine",exact:true}).click();
+    await page.getByLabel("Days",{exact:true}).fill("7");
+    await page.getByLabel("Days",{exact:true}).blur();
+    await page.getByLabel("Days",{exact:true}).fill("8");
+    await page.getByRole("button",{name:"Next",exact:true}).click();
+    assert.equal(await page.getByLabel("Day type",{exact:true}).inputValue(),"Rest","Selected day clamps when duration shrinks");
+    await page.getByRole("button",{name:"Next",exact:true}).click();
+    assert.equal(await page.getByLabel("Day type",{exact:true}).inputValue(),"Lower","Temporarily hidden days retain their details");
+    await page.getByRole("button",{name:"Routine",exact:true}).click();
+    await page.getByLabel("Days",{exact:true}).fill("7");
+    await page.getByRole("button",{name:"Next",exact:true}).click();
+    for(let i=0;i<6;i++) await page.getByRole("button",{name:"Back",exact:true}).click();
+    for(const width of [320,390,1280]) {
+      await page.setViewportSize({width,height:844});
+      assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`Wizard fits ${width}`);
+      await page.screenshot({path:`.runtime/test-results/routine-wizard-day-${width}.png`,fullPage:true});
+    }
+    await page.setViewportSize({width:1440,height:1050});
     await page.getByLabel("Day type", { exact: true }).selectOption("Upper");
     await addLift("bench press", "Barbell bench press");
     await settings("Barbell bench press", 55);
     await addLift("assisted pull", "Assisted pull-up");
     await settings("Assisted pull-up", 30, "assistance");
+    await reviewRoutine();
     await page.getByRole("button", { name: "Use plan", exact: true }).click();
     await page.getByRole("heading", { name: "Weekly A", exact: true }).waitFor();
     await page.getByTestId("routine-day-0").getByRole("button", { expanded:false }).first().click();
@@ -129,7 +202,20 @@ export async function runBrowserTests({ base, cookie, origin }) {
     assert.equal(toggledDraft.restTimer, null, "An undone queued set does not start rest");
     assert.deepEqual(draftWriteErrors, [], "Rapid check/uncheck never rejects a queued save");
     await page.getByRole("button", { name: "Increase Barbell bench press set 1 weight", exact: true }).click();
-    await page.getByRole("spinbutton", { name: "Barbell bench press set 1 reps", exact: true }).fill("9");
+    const reps=page.getByRole("spinbutton",{name:"Barbell bench press set 1 reps",exact:true});
+    await page.getByRole("button",{name:"Increase Barbell bench press set 1 reps",exact:true}).click();
+    await page.getByRole("button",{name:"Increase Barbell bench press set 1 reps",exact:true}).click();
+    assert.equal(await reps.inputValue(),"10","Reps can exceed the planned target by whole steps");
+    await nav("Plan").click();
+    await page.getByRole("button",{name:"Resume workout",exact:true}).click();
+    await page.getByTestId("workout-elapsed").waitFor();
+    await page.reload();
+    assert.equal(await reps.inputValue(),"10","Rep stepper changes persist after reload");
+    await reps.fill("1");
+    assert(await page.getByRole("button",{name:"Decrease Barbell bench press set 1 reps",exact:true}).isDisabled());
+    await reps.fill("999");
+    assert(await page.getByRole("button",{name:"Increase Barbell bench press set 1 reps",exact:true}).isDisabled());
+    await reps.fill("9");
     await page.getByRole("button", { name: "Complete Barbell bench press set 1", exact: true }).click();
     await page.getByRole("button", { name: "Decrease Assisted pull-up set 1 weight", exact: true }).click();
     await page.getByRole("button", { name: "Complete Assisted pull-up set 1", exact: true }).click();
@@ -190,10 +276,21 @@ export async function runBrowserTests({ base, cookie, origin }) {
     await nav("Plan").click();
     await page.getByTestId("routine-day-0").getByRole("button", { expanded:false }).first().click();
     await page.getByRole("button", { name: "Edit this day", exact: true }).click();
+    await page.getByRole("heading",{name:"Edit plan",exact:true}).waitFor();
+    assert.equal(await page.locator(".editor-day").count(),7,"Existing routine editor lists every day vertically");
+    await page.setViewportSize({width:390,height:844});
+    const editorRows=await page.locator(".editor-day").evaluateAll(rows=>rows.map(row=>({top:row.getBoundingClientRect().top,left:row.getBoundingClientRect().left})));
+    assert(editorRows.every((row,i)=>i===0||row.top>editorRows[i-1].top));
+    assert(editorRows.every(row=>Math.abs(row.left-editorRows[0].left)<2));
+    await page.screenshot({path:".runtime/test-results/routine-editor-390.png",fullPage:true});
+    await page.setViewportSize({width:1440,height:1050});
     await page.getByRole("button", { name: "Settings for Assisted pull-up", exact: true }).click();
     await page.getByLabel("Unit", { exact: true }).selectOption("level");
-    assert.equal(await page.getByLabel("Level step", { exact: true }).inputValue(), "1");
-    assert.equal(await page.getByLabel("Start level", { exact: true }).inputValue(), "0");
+    assert.equal(await page.getByLabel("Level step", { exact: true }).inputValue(), "");
+    assert.equal(await page.getByLabel("Level step",{exact:true}).getAttribute("inputmode"),"numeric");
+    await page.getByLabel("Level step",{exact:true}).fill("1");
+    assert.equal(await page.getByLabel("Start level", { exact: true }).inputValue(), "");
+    assert.equal(await page.getByLabel("Start level",{exact:true}).getAttribute("inputmode"),"numeric");
     await page.getByLabel("Start level", { exact: true }).fill("4");
     await page.screenshot({ path: ".runtime/test-results/band-settings.png", fullPage: true });
     await page.getByRole("dialog").getByRole("button", { name: "Save", exact: true }).click();
@@ -251,13 +348,16 @@ export async function runBrowserTests({ base, cookie, origin }) {
     await page.getByLabel("Plan name", { exact: true }).fill("Four-day B");
     await page.getByLabel("Days", { exact: true }).fill("4");
     await page.getByLabel("Days", { exact: true }).blur();
+    await page.getByRole("button",{name:"Next",exact:true}).click();
     await page.getByLabel("Day type", { exact: true }).selectOption("custom");
     await page.getByLabel("Custom name", { exact: true }).fill("Pull technique");
     await page.getByRole("button", { name: "Add exercise", exact: true }).click();
     await page.getByRole("button", { name: "New exercise", exact: true }).click();
     await page.getByLabel("Exercise name", { exact: true }).fill("Custom supported row");
-    await page.getByRole("button", { name: "Add lift", exact: true }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Next", exact: true }).click();
+    await settings("Custom supported row",0);
     await page.getByText("3 × 8 · lb · 2.5 steps", { exact: true }).waitFor();
+    await reviewRoutine();
     await page.getByRole("button", { name: "Use plan", exact: true }).click();
     await page.getByRole("button", { name: "Use new plan", exact: true }).click();
     await page.getByRole("heading", { name: "Four-day B", exact: true }).waitFor();
@@ -290,12 +390,39 @@ export async function runBrowserTests({ base, cookie, origin }) {
       await page.goto(`${base}/plan`);
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `Plan fits ${width}`);
       await page.getByRole("button", { name: "Menu", exact: true }).click();
-      await checkModalPosition();
+      const menu=page.getByRole("dialog"), box=await menu.boundingBox();
+      assert(box&&Math.abs(box.y)<2&&Math.abs(box.height-900)<2,"Navigation fills the viewport height");
+      assert(Math.abs(box.x+box.width-width)<2,"Navigation sits at the right edge");
+      assert(Math.abs(box.width-(width<=760?width:420))<2,"Mobile menu fills the screen; desktop uses a drawer");
+      assert.equal(await menu.getByRole("navigation",{name:"Menu navigation"}).getByRole("button").count(),4);
+      assert.equal(await menu.getByRole("button",{name:"Plan",exact:true}).getAttribute("aria-current"),"page");
       await page.screenshot({ path: `.runtime/test-results/menu-${width}.png`, fullPage: true });
       await page.getByRole("button", { name: "Close", exact: true }).click();
     }
     await page.setViewportSize({ width: 390, height: 844 });
     await page.locator(".mobile-nav").getByRole("button", { name: "Profile", exact: true }).click();
+    assert.equal(await page.getByText("For new lifts.",{exact:true}).count(),0,"Profile unit preferences have no extra new-lifts caption");
+    await page.getByRole("heading",{name:"Install GymTracker",exact:true}).waitFor();
+    await page.evaluate(()=>window.dispatchEvent(new Event("appinstalled")));
+    await page.getByRole("heading",{name:"Install GymTracker",exact:true}).waitFor({state:"hidden"});
+    await page.locator(".mobile-nav").getByRole("button",{name:"Plan",exact:true}).click();
+    await page.getByRole("heading",{name:"Four-day B",exact:true}).waitFor();
+    await page.locator(".mobile-nav").getByRole("button",{name:"Profile",exact:true}).click();
+    await page.getByRole("heading",{name:"Timers",exact:true}).waitFor();
+    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+    assert.equal(await page.getByRole("heading",{name:"Install GymTracker",exact:true}).count(),0,"Installation stays known across page navigation");
+    await page.addInitScript(()=>{
+      const original=window.matchMedia.bind(window);
+      window.matchMedia=query=>{
+        const result=original(query);
+        if(query==="(display-mode: standalone)")Object.defineProperty(result,"matches",{value:true});
+        return result;
+      };
+    });
+    await page.reload();
+    await page.getByRole("heading",{name:"Timers",exact:true}).waitFor();
+    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+    assert.equal(await page.getByRole("heading",{name:"Install GymTracker",exact:true}).count(),0,"Installed PWA hides the whole install section");
     await page.getByRole("button", { name: "Sign out", exact: true }).click();
     await page.getByRole("link", { name: "Log in", exact: false }).waitFor();
     await page.goto(`${base}/plan`);

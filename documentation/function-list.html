@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
-  <title>SocialGym · Function list</title>
+  <title>GymTracker · Function list</title>
   <style>
     :root { --bg:#141719; --panel:#1d2226; --box:#252b30; --ink:#e5ebed; --muted:#a2adb4; --line:#39434a; --green:#64d4a0; --purple:#c7a0f2; --blue:#75aff8; --teal:#5dd2c8; --yellow:#eec76d; --orange:#ffad74; }
     * { box-sizing:border-box; }
@@ -47,7 +47,7 @@
 </head>
 <body>
   <header>
-    <h1>SocialGym · Function list</h1>
+    <h1>GymTracker · Function list</h1>
     <small>Ideas → agreed behaviour → implemented → verified</small>
     <nav aria-label="Documentation"><a href="phase1.html">Phase 1 preview</a><a href="project-flow.html">Project flow</a><a href="applicationStack.html">Application stack</a><a href="infrastructure.html">Infrastructure</a></nav>
   </header>
@@ -160,7 +160,7 @@
       <h2>Track sets and keep the workout</h2>
       <ul class="tasks">
         <li>Start a workout from the active plan/day.</li>
-        <li>Change weight and reps; add sets and mark completed sets.</li>
+        <li>Change weight and reps; both have their own − / + controls. Reps step by 1 (1–999), can exceed the planned target and can still be typed directly. Add sets and mark completed sets.</li>
         <li>Autosave one draft to the server, with version checks for other tabs.</li>
         <li>Finish logs checked sets only; repeat finish requests do not duplicate records.</li>
         <li>Keep plan, exercise and unit snapshots so later edits do not alter history.</li>
@@ -224,7 +224,7 @@
       <div class="card-head"><span class="id">F14 · INSTALLABLE PWA</span><span class="badge">Verified locally</span></div>
       <h2>Install SocialGym with the S icon</h2>
       <ul class="tasks">
-        <li>Standalone app manifest with a white S in a black circle; 192px, 512px, maskable and Apple icons.</li>
+        <li>Standalone app manifest with a white GT on an app-blue circle; fresh 192px, 512px, maskable and Apple icon URLs. Hide the entire install section inside the installed PWA, including iPhone standalone mode, and after an appinstalled event.</li>
         <li>Profile includes install help. On iPhone use Share → Add to Home Screen.</li>
         <li>Register a service worker for push and the public offline help screen.</li>
         <li>Do not cache account pages or API responses. Logging and syncing require a connection.</li>
@@ -285,7 +285,7 @@
     <article style="--color:var(--blue);margin-top:18px">
       <div class="card-head"><span class="id">F19 · SIMPLE PROFILE</span><span class="badge">Implemented locally</span></div>
       <h2>Units + two timer switches</h2>
-      <ul class="tasks"><li>Profile keeps kg / lb. Remove Weight step and Goal from this page.</li><li>Configure the weight or level step per lift in the plan editor.</li><li>Rest timer: on / off for countdown and available alerts. Keep screen on remains separate.</li><li>Save choices on this device. Existing settings migrate to the combined rest control; existing lift settings and workout logs stay unchanged.</li></ul>
+      <ul class="tasks"><li>Sign-in and Profile keep kg / lb. Weight step and Goal are absent from both pages.</li><li>Configure the weight or level step per lift in the plan editor.</li><li>Rest timer: on / off for countdown and available alerts. Keep screen on remains separate.</li><li>Save choices on this device. Existing settings migrate to the combined rest control; existing lift settings and workout logs stay unchanged.</li></ul>
     </article>
     <article style="--color:var(--green);margin-top:18px">
       <div class="card-head"><span class="id">F20 · ROUTINE OVERVIEW</span><span class="badge">Implemented locally</span></div>
@@ -296,6 +296,31 @@
       <div class="card-head"><span class="id">F21 · RETURN FROM REST</span><span class="badge">Implemented locally</span></div>
       <h2>Tap notification → next set</h2>
       <ul class="tasks"><li>Open or focus Workout when a rest notification is tapped. Reuse an existing workout window without reloading unsaved edits.</li><li>Validate the owned current draft, device and rest timer before acknowledging it and scrolling.</li><li>Highlight the next unchecked set for five seconds; keep the preceding row visible. Move to the next exercise if the current one is finished.</li><li>Do not focus inputs or change set values. Ignore old, replaced, acknowledged or unrelated timers.</li></ul>
+    </article>
+    <article style="--color:var(--purple);margin-top:18px">
+      <div class="card-head"><span class="id">F22 · GUIDED ROUTINE SETUP</span><span class="badge">Verified locally</span></div>
+      <h2>Routine → Days → Review</h2>
+      <ul class="tasks"><li>First ask for the routine name and number of days, default 7. Next opens one day at a time.</li><li>For each day choose a type/custom name and add lifts with their settings. Empty days can remain Rest.</li><li>Back and Routine keep all unsaved names, lifts and settings. Changing duration preserves existing days; temporarily removed days return if the count grows again during setup.</li><li>Review shows all days vertically. Tap a day to revise it, then Use plan saves the complete routine.</li><li>Existing-routine editing uses the same vertical day rows with inline details, with no horizontal day carousel.</li></ul>
+    </article>
+    <article style="--color:var(--yellow);margin-top:18px">
+      <div class="card-head"><span class="id">F23 · CONFIGURE BEFORE ADDING</span><span class="badge">Verified locally</span></div>
+      <h2>Choose lift → Enter settings → Add</h2>
+      <ul class="tasks"><li>Choosing a catalogue or custom lift opens its settings immediately. Cancelling does not add it to the day.</li><li>Sets, reps, step and starting load begin blank, with examples inside placeholders instead of helper rows. Rest defaults to 120 seconds; unit follows Profile and assisted catalogue lifts start in Assisted mode.</li><li>Sets, reps and rest use numeric keyboards and accept whole numbers. Weights and weight steps use decimal keyboards, up to two decimal places. Band levels and their steps use whole numbers.</li><li>Add and Save stay disabled while any numeric field is blank, invalid or outside supported bounds. Entered 0 is valid for starting load or rest.</li><li>Switching between weights and levels clears the step and starting load so the user must enter values for the new scale.</li></ul>
+    </article>
+    <article style="--color:var(--blue);margin-top:18px">
+      <div class="card-head"><span class="id">F24 · EXERCISE HISTORY</span><span class="badge">Verified locally</span></div>
+      <h2>Compare this lift, without leaving the workout</h2>
+      <ul class="tasks"><li>Tap the history link under an exercise name. Last session shows every logged set; arrows browse earlier sessions, including past routines. The centred popup keeps its title, tabs and Close button visible while content scrolls.</li><li>Progress defaults to Strength estimate. Switch to Heaviest weight or Total lifted; filter 30 days / 90 days / all time. No weight dropdown. Tap or keyboard-select a point to see its value and all saved sets. Assisted lifts show Least assistance instead.</li><li>Show all-time heaviest-set and best strength-estimate records, with actual weight and reps available. Use Epley for strength estimates; Total lifted sums weight × reps. Assistance levels and counterweights are not used for strength estimates or total-lifted charts.</li><li>Use finished workouts only; preserve current draft edits and rest timers. Kg, lb, resistance, assisted weights and levels are not merged.</li><li>New logs retain exercise identity across routines. Older logs match by exercise name, unit and weight type. Different explicit identities never merge.</li><li>Show a small new-record note within Workout saved when a previous finished record is exceeded. First sessions show history rather than a fabricated personal best.</li></ul>
+    </article>
+    <article style="--color:var(--green);margin-top:18px">
+      <div class="card-head"><span class="id">F25 · GYMTRACKER BRAND</span><span class="badge">Verified locally</span></div>
+      <h2>GymTracker · GT</h2>
+      <ul class="tasks"><li>Use GymTracker for app titles, sign-in, install help and the PWA name.</li><li>Use the minimal blue-and-white GT monogram once on the left of the header, plus notification and PWA assets. No duplicate right-hand logo or page label. Bottom navigation marks the current tab with a thin blue line, blue icon and bolder text. Menu opens a white full-screen mobile panel or desktop side panel, with plain navigation rows and a close button.</li><li>Ship blue SVG plus 192px / 512px icons, a maskable icon and an Apple icon, with fresh asset URLs for installed browsers. Keep existing app installation identity and stored data.</li><li>Repository, directory, GHCR image, Docker project, database, cookies and storage identifiers remain compatible with the existing setup.</li></ul>
+    </article>
+    <article style="--color:var(--blue);margin-top:18px">
+      <div class="card-head"><span class="id">F26 · QUIET COLOUR &amp; CHARTS</span><span class="badge">Verified locally</span></div>
+      <h2>White surfaces · Blue data · Clear progress</h2>
+      <ul class="tasks"><li>SAM Directory-inspired cool neutrals, fine borders and blue actions. Inter and the GT identity stay.</li><li>Blue marks the next workout and active navigation; green marks completed work. Assisted hints use soft amber.</li><li>Strength and weight use blue line charts; assistance uses teal. Total lifted uses columns starting at zero. Tap or keyboard-select observations to see real sets.</li><li>The selected value sits above the chart. No invented benchmark, growth score or extra estimate badge.</li><li>Visual system and reference evidence: <a href="DESIGN.md">DESIGN.md</a>.</li></ul>
     </article>
     <section class="questions" aria-labelledby="open-questions">
       <h2 id="open-questions">Decisions to return to</h2>
@@ -310,6 +335,6 @@
       </ul>
     </section>
   </main>
-  <footer>Feature record · F10–F21 are implemented locally. Cycle, API, worker and browser verification is recorded in the implementation plan. Real notification delivery still needs VAPID setup, permission and physical-phone verification.<br>Keep function IDs stable. Mark a function complete only after its agreed behaviour is implemented and verified. Add new ideas here as the backlog grows.</footer>
+  <footer>Feature record · F10–F26 are implemented locally. Cycle, API, worker and browser verification is recorded in the implementation plan. Real notification delivery still needs VAPID setup, permission and physical-phone verification.<br>Keep function IDs stable. Mark a function complete only after its agreed behaviour is implemented and verified. Add new ideas here as the backlog grows.</footer>
 </body>
 </html>

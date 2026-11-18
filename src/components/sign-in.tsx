@@ -2,8 +2,10 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { authClient } from "@/lib/auth-client";
 import { Brand } from "./brand";
+import { BrandMark } from "./brand-mark";
 import { Icon } from "./icon";
 import { DEFAULT_PROFILE, SettingsPanel } from "./settings-panel";
 
@@ -20,12 +22,12 @@ export function SignIn({ configured, oauthError }: { configured: boolean; oauthE
     } catch { setError("Could not connect. Please try again."); setBusy(false); }
   }
   return <div className="login-shell"><header className="flex items-center justify-between"><Brand /><Link className="icon-btn" href="/" aria-label="Back"><Icon name="back" /></Link></header>
-    <main className="login-center"><div className="login-logo"><Icon name="train" /></div><h1>SocialGym</h1><p className="muted text-center mt-2 text-sm">Simple strength tracking</p>
-      <button className="btn google-btn full" disabled={!configured || busy} onClick={signIn}><span className="google-g" aria-hidden="true">G</span>{busy ? "Opening Google…" : "Continue with Google"}</button>
+    <main className="login-center"><div className="login-logo"><BrandMark/></div><h1>GymTracker</h1><p className="muted text-center mt-2 text-sm">Simple strength tracking</p>
+      <button className="btn google-btn full" disabled={!configured || busy} onClick={signIn}><Image className="google-g" src="/icons/google-g.png" width={20} height={20} alt="" unoptimized/>{busy ? "Opening Google…" : "Continue with Google"}</button>
       {!configured && <p className="notice">Google sign-in is not set up yet. Add the Google client ID and secret to the app environment.</p>}
       {error && <p className="error" role="alert">{error}</p>}
-      <div className="setup-heading">Your setup</div><SettingsPanel value={profile} onChange={setProfile} disabled={busy} />
-      <p className="hint text-center mt-5"><Icon name="lock" /> Your settings are saved after sign-in.</p>
+      <div className="setup-heading">Your setup</div><SettingsPanel unitsOnly value={profile} onChange={setProfile} disabled={busy} />
+      <p className="hint login-note"><Icon name="lock" /> Your settings are saved after sign-in.</p>
     </main>
   </div>;
 }

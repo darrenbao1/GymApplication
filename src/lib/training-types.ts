@@ -52,7 +52,7 @@ export interface LoggedWorkout {
   completedAt: string; sourceDraftId: string;
   startedAt: string | null; durationSeconds: number | null;
   cycleId?: string | null; cycleDayId?: string | null;
-  exercises: { key: string; name: string; unit: Unit; kind: LoadKind; sets: { load: number; reps: number }[] }[];
+  exercises: { key: string; exerciseId?: string; name: string; unit: Unit; kind: LoadKind; sets: { load: number; reps: number }[] }[];
 }
 export interface TrainingData {
   serverNow: string;

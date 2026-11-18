@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react";
 
 const shapes = {
+  chart: <path d="M4 4v16h16M7 15l4-5 4 3 5-7" />,
   bar: <path d="M6 5v14M3 8v8M18 5v14M21 8v8M6 12h12" />,
   train: <path d="M5 5v14M2 8v8M19 5v14M22 8v8M5 12h14" />,
   plan: <><rect x="4" y="3" width="16" height="18" rx="2" /><path d="M8 8h8M8 12h8M8 16h5" /></>,

@@ -7,7 +7,7 @@ import { authCookiePrefix, readAuthConfig } from "@/lib/auth-config";
 function createAuth() {
   const config = readAuthConfig(process.env);
   return betterAuth({
-    appName: "SocialGym",
+    appName: "GymTracker",
     baseURL: config.baseURL,
     secret: config.secret,
     trustedOrigins: [config.baseURL],

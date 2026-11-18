@@ -1,6 +1,6 @@
-/* SocialGym caches only public offline assets, never workouts, pages or APIs. */
-const STATIC_CACHE = "socialgym-static-v1";
-const PUBLIC_ASSETS = ["/offline.html", "/icons/icon-192.png", "/icons/icon-512.png", "/icons/apple-touch-icon.png"];
+/* GymTracker caches only public offline assets, never workouts, pages or APIs. */
+const STATIC_CACHE = "socialgym-static-v4";
+const PUBLIC_ASSETS = ["/offline.html", "/icons/gt-blue.svg", "/icons/gt-blue-192.png", "/icons/gt-blue-512.png", "/icons/gt-blue-apple-touch-icon.png"];
 
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(STATIC_CACHE).then(cache => cache.addAll(PUBLIC_ASSETS)));
@@ -75,7 +75,7 @@ self.addEventListener("push", event => {
     try { if (!await claimNotification(payload.timerId)) return; } catch { return; }
     await self.registration.showNotification("Rest done", {
       body: `${payload.exerciseName} · Set ${payload.setIndex + 1}`,
-      icon: "/icons/icon-192.png",
+      icon: "/icons/gt-blue-192.png",
       tag: `rest:${payload.timerId}`,
       renotify: false,
       data: { timerId: payload.timerId },

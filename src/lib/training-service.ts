@@ -161,7 +161,7 @@ async function mutate(store: Store, userId: string, input: unknown) {
     } else if (action==="discard-draft") {
       await store.workoutDraft.delete({where:{id:draftId}});
     } else {
-      const completed = exercises.map(e=>({key:e.key,name:e.name,unit:e.unit,kind:e.kind,sets:e.sets.filter(s=>s.done).map(s=>({load:s.load,reps:s.reps}))})).filter(e=>e.sets.length);
+      const completed = exercises.map(e=>({key:e.key,exerciseId:e.exerciseId,name:e.name,unit:e.unit,kind:e.kind,sets:e.sets.filter(s=>s.done).map(s=>({load:s.load,reps:s.reps}))})).filter(e=>e.sets.length);
       if (!completed.length) throw new TrainingError("Complete at least one set before saving.");
       const timing = finishTiming(draft.startedAt,v.finishedAt);
       await store.loggedWorkout.create({data:{userId,planId:draft.planId,planName:draft.planName,dayLabel:draft.dayLabel,dayType:draft.dayType,sourceDraftId:draftId,exercises:json(completed),cycleId:draft.cycleId,cycleDayId:draft.cycleDayId,...timing}});

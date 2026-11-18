@@ -103,7 +103,7 @@ try {
   const home = await fetch(base);
   assert.equal(home.status, 200);
   assert.match(home.headers.get("content-type"), /text\/html/);
-  assert.match(await home.text(), /Your lifts\./, "Real Phase 1 home is rendered");
+  assert.match(await home.text(), /Track your lifts\./, "GymTracker landing page is rendered");
   assert.equal(await (await fetch(`${base}/health`)).text(), "ok\n");
   assert.equal((await fetch(`${base}/missing-page`)).status, 404);
   const session = await fetch(`${base}/api/auth/get-session`);
@@ -421,6 +421,9 @@ try {
     const cycleUser=seedUser("Cycle browser");
     const { runCycleBrowserTests }=await import("../tests/browser/cycles-ui.mjs");
     await runCycleBrowserTests({base,origin,cookie:cycleUser.cookie,api,sql,userId:cycleUser.id});
+    const historyUser=seedUser("Exercise history");
+    const {runExerciseHistoryBrowserTests}=await import("../tests/browser/exercise-history-ui.mjs");
+    await runExerciseHistoryBrowserTests({base,cookie:historyUser.cookie,api,sql,userId:historyUser.id});
   }
   // A reachable Postgres with an incomplete training schema is not ready.
   sql('ALTER TABLE "TrainingPlan" RENAME TO "TrainingPlan_test_unavailable"');

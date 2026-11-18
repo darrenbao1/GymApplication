@@ -1,4 +1,4 @@
-# SocialGym
+# GymTracker
 
 Next.js + TypeScript + Tailwind CSS, with Better Auth, Prisma 7 and PostgreSQL 17.
 
@@ -192,3 +192,9 @@ After sign-in, Workout suggests the next session. Weekly plans begin on today's 
 Cycle numbers track rounds through the split; Week tracks elapsed weeks on the plan. History counts sessions by their actual start date (or finish date for old logs), with 7/30/365-day and all-time filters. Skipped days and reasons appear separately. Changing the number of days or which slots are rest/training starts a new cycle and preserves the old snapshot; changing names, lifts or loads keeps it.
 
 The cycle migration is additive and runs at normal app startup. Existing logs remain unchanged; an existing plan gets its first cycle when opened after the update. No additional environment variables are needed.
+
+### Exercise history and GymTracker branding
+
+Each active workout lift opens Last session and Progress without leaving the workout. Finished sessions span routines; weight units and resistance/assistance stay separate. New log snapshots store exercise IDs; older snapshots use name/unit/type matching. Progress defaults to Strength estimate (best per-session Epley estimate), with Heaviest weight and Total lifted (sum of weight × reps) alternatives. Tapping a point shows the metric and all actual sets. Assisted exercises use Least assistance instead; band levels and counterweights are not used for strength estimates or volume charts. Draft sets do not count as records.
+
+The visible app is GymTracker with a GT monogram. Existing SocialGym directories, image/database names, cookie prefixes and storage keys remain compatible. Brand source is `public/icons/gt-icon.svg`; regenerate raster icons with `node scripts/generate-brand-icons.mjs` from the repository root.

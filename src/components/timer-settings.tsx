@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { closeRestNotifications, disableDevicePush, useTimerPreferences } from "./timer-preferences";
 import { useTraining } from "./training-provider";
+import { usePwaInstalled } from "./pwa-setup";
 
 type InstallEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> };
 type DeviceSupport = { notifications: boolean; vibration: boolean; wakeLock: boolean; iosNeedsInstall: boolean };
@@ -21,6 +22,7 @@ export function TimerSettings() {
   const [pending, setPending] = useState(false);
   const [notice, setNotice] = useState("");
   const [install, setInstall] = useState<InstallEvent | null>(null);
+  const installed = usePwaInstalled();
 
   useEffect(() => {
     const frame = requestAnimationFrame(() => {
@@ -83,7 +85,7 @@ export function TimerSettings() {
     } catch (error) { setNotice(error instanceof Error ? error.message : "Could not update notifications."); }
   }
 
-  const unavailable = support?.iosNeedsInstall ? "On iPhone or iPad: Share → Add to Home Screen, then open SocialGym from its icon." : !support?.notifications ? "Push notifications are unavailable in this browser. Use HTTPS or localhost." : !config?.available ? "Notifications are not set up on this server yet. Workout timers still work." : permission === "denied" ? "Notifications are blocked. Allow them in your browser or phone settings." : pushEnabled ? "Notifications on. Sound follows your device settings." : "Allow notifications for alerts outside the app.";
+  const unavailable = support?.iosNeedsInstall ? "On iPhone or iPad: Share → Add to Home Screen, then open GymTracker from its icon." : !support?.notifications ? "Push notifications are unavailable in this browser. Use HTTPS or localhost." : !config?.available ? "Notifications are not set up on this server yet. Workout timers still work." : permission === "denied" ? "Notifications are blocked. Allow them in your browser or phone settings." : pushEnabled ? "Notifications on. Sound follows your device settings." : "Allow notifications for alerts outside the app.";
   return <section className="setup-card mt-7" aria-labelledby="timer-settings-title">
     <h2 id="timer-settings-title">Timers</h2><p className="hint mt-2 mb-5">Saved on this device.</p>
     <div className="grid gap-4">
@@ -96,7 +98,7 @@ export function TimerSettings() {
       {!pushEnabled && <button className="btn full mt-3" disabled={pending || !support?.notifications || support.iosNeedsInstall || !config?.available || !deviceId || permission === "denied"} onClick={async () => {setPending(true);setNotice("");try {await enablePush();} finally {setPending(false);}}}>Allow notifications</button>}
     </div>}
     {notice && <p className="notice mt-4" role="status">{notice}</p>}
-    <div className="divider" /><h3>Install SocialGym</h3>
-    {install ? <button className="btn full mt-3" onClick={async () => { await install.prompt(); await install.userChoice; setInstall(null); }}>Install app</button> : <p className="hint mt-2">Use your browser’s Install app option. On iPhone: Share → Add to Home Screen.</p>}
+    {installed === false && <><div className="divider" /><h3>Install GymTracker</h3>
+    {install ? <button className="btn full mt-3" onClick={async () => { await install.prompt(); await install.userChoice; setInstall(null); }}>Install app</button> : <p className="hint mt-2">Use your browser’s Install app option. On iPhone: Share → Add to Home Screen.</p>}</>}
   </section>;
 }

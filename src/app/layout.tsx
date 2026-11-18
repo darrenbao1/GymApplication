@@ -5,16 +5,16 @@ import "@fontsource-variable/inter/wght.css";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "SocialGym",
+  title: "GymTracker",
   description: "A place to track your lifts.",
-  applicationName: "SocialGym",
+  applicationName: "GymTracker",
   manifest: "/manifest.webmanifest",
-  appleWebApp: { capable: true, title: "SocialGym", statusBarStyle: "default" },
-  icons: { icon: "/icons/icon.svg", apple: "/icons/apple-touch-icon.png" },
+  appleWebApp: { capable: true, title: "GymTracker", statusBarStyle: "default" },
+  icons: { icon: "/icons/gt-blue.svg", apple: "/icons/gt-blue-apple-touch-icon.png" },
 };
 
-export const viewport: Viewport = { themeColor: "#faf8f7" };
+export const viewport: Viewport = { themeColor: "#f7f9fc" };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <html lang="en"><body className="antialiased"><TimerPreferencesProvider><PwaSetup />{children}</TimerPreferencesProvider></body></html>;
+  return <html lang="en"><body className="antialiased"><TimerPreferencesProvider><PwaSetup>{children}</PwaSetup></TimerPreferencesProvider></body></html>;
 }
