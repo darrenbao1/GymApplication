@@ -13,6 +13,8 @@ interface Context {
   refreshRestTimer: () => Promise<void>;
   serverOffset: number;
   flushDraft: () => Promise<void>;
+  restReturnId: string|null;
+  clearRestReturn: (id:string)=>void;
 }
 const TrainingContext = createContext<Context | null>(null);
 
@@ -21,6 +23,8 @@ export function TrainingProvider({ initial, children }: { initial: TrainingData;
   const [serverOffset, setServerOffset] = useState(() => Date.parse(initial.serverNow) - Date.now());
   const [pending, setPending] = useState(0);
   const [error, setError] = useState("");
+  const [restReturnId,setRestReturnId]=useState<string|null>(null);
+  const clearRestReturn=useCallback((id:string)=>setRestReturnId(current=>current===id?null:current),[]);
   const router = useRouter();
   const flushRef = useRef<(() => Promise<void>) | null>(null);
   const epoch = useRef(0);
@@ -52,6 +56,16 @@ export function TrainingProvider({ initial, children }: { initial: TrainingData;
       }
     } catch { /* Reopening offline must not erase an existing countdown. */ }
   }, []);
+  useEffect(()=>{
+    const message=(event:MessageEvent)=>{
+      if(event.data?.type!=="REST_NOTIFICATION_CLICK" || typeof event.data.timerId!=="string" || !/^[A-Za-z0-9_-]{1,100}$/.test(event.data.timerId)) return;
+      setRestReturnId(event.data.timerId);
+      event.ports?.[0]?.postMessage({received:true});
+      void refreshRestTimer();
+    };
+    navigator.serviceWorker?.addEventListener("message",message);
+    return ()=>navigator.serviceWorker?.removeEventListener("message",message);
+  },[refreshRestTimer]);
   useEffect(() => {
     const interval=window.setInterval(()=>{if (!document.hidden && !data.draft) void refreshRestTimer();},60_000);
     return ()=>clearInterval(interval);
@@ -66,7 +80,7 @@ export function TrainingProvider({ initial, children }: { initial: TrainingData;
     try { await flushRef.current?.(); router.push(path); }
     catch { /* Keep the current page and unsaved sets visible. */ }
   }, [router]);
-  return <TrainingContext.Provider value={{ data, busy: pending > 0, error, setError, mutate, navigate, registerFlush, refreshRestTimer, serverOffset, flushDraft }}>{children}</TrainingContext.Provider>;
+  return <TrainingContext.Provider value={{ data, busy: pending > 0, error, setError, mutate, navigate, registerFlush, refreshRestTimer, serverOffset, flushDraft, restReturnId, clearRestReturn }}>{children}</TrainingContext.Provider>;
 }
 
 export function useTraining() {

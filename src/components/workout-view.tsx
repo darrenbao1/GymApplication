@@ -10,6 +10,8 @@ import { Modal } from "./modal";
 import { WorkoutClock, useWorkoutWakeLock } from "./workout-timers";
 import { closeRestNotifications, useTimerPreferences } from "./timer-preferences";
 import { formatDuration } from "@/lib/timer-display";
+import { useSearchParams } from "next/navigation";
+import { nextSetTarget } from "@/lib/routine-overview";
 
 export function WorkoutView() {
   const { data, navigate } = useTraining();
@@ -22,7 +24,7 @@ export function WorkoutView() {
 }
 
 function WorkoutSession({ initial, onFinish }: { initial: WorkoutDraft; onFinish: (workout: LoggedWorkout) => void }) {
-  const { data, mutate, busy, registerFlush, serverOffset } = useTraining();
+  const { data, mutate, busy, registerFlush, serverOffset, restReturnId, clearRestReturn, refreshRestTimer } = useTraining();
   const { preferences, deviceId, enableAudio, stopAlert } = useTimerPreferences();
   useWorkoutWakeLock();
   const [exercises, setExercises] = useState(initial.exercises);
@@ -36,6 +38,11 @@ function WorkoutSession({ initial, onFinish }: { initial: WorkoutDraft; onFinish
   const pending = useRef<Promise<void> | null>(null);
   const completedEvent = useRef<{ key: string; setIndex: number } | undefined>(undefined);
   const finishedAt = useRef<string | null>(null);
+  const search=useSearchParams();
+  const restFromUrl=search.get("rest");
+  const handledRest=useRef(new Set<string>());
+  const [nextSet,setNextSet]=useState<{key:string;setIndex:number}|null>(null);
+  const setRows=useRef(new Map<string,HTMLDivElement>());
   const flush = useCallback(async () => {
     if (pending.current) return pending.current;
     const task = (async () => {
@@ -58,6 +65,40 @@ function WorkoutSession({ initial, onFinish }: { initial: WorkoutDraft; onFinish
     try { await task; } finally { pending.current = null; }
   }, [initial.id, mutate, preferences.autoRest, deviceId]);
   useEffect(() => { registerFlush(flush); return () => registerFlush(null); }, [flush, registerFlush]);
+  useEffect(()=>{
+    let disposed=false;
+    async function returnToSet(timerId:unknown) {
+      if(typeof timerId!=="string" || !/^[A-Za-z0-9_-]{1,100}$/.test(timerId) || !deviceId || handledRest.current.has(timerId)) return;
+      try {
+        // Save edits before focusing this window's authoritative workout state.
+        await flush();
+        if(disposed) return;
+        const savedRevision=revision.current;
+        const response=await fetch(`/api/rest/${encodeURIComponent(timerId)}`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({draftId:initial.id,deviceId}),cache:"no-store"});
+        if(!response.ok || disposed) return;
+        const {target}=await response.json();
+        if(!target || target.draftId!==initial.id || target.deviceId!==deviceId || disposed) {clearRestReturn(timerId);return;}
+        if(handledRest.current.has(timerId)) return;
+        handledRest.current.add(timerId);
+        // The server validates and acknowledges under the same user lock as
+        // cancel/replace. Edits made while the request runs win over auto-scroll.
+        void refreshRestTimer();
+        if(revision.current!==savedRevision) {clearRestReturn(timerId);return;}
+        const next=nextSetTarget(items.current,target.exerciseKey,target.setIndex);
+        stopAlert(); await closeRestNotifications(timerId);
+        if(!next || disposed) {clearRestReturn(timerId);return;}
+        setNextSet(next);
+        await new Promise<void>(resolve=>requestAnimationFrame(()=>{
+          if(!disposed) setRows.current.get(`${next.key}:${next.previousIndex??next.setIndex}`)?.scrollIntoView({block:"start",behavior:"instant"});
+          resolve();
+        }));
+        clearRestReturn(timerId);
+      } catch {handledRest.current.delete(timerId); /* Preserve the draft and retry from a later tap. */ }
+    }
+    void returnToSet(restReturnId||restFromUrl);
+    return ()=>{disposed=true;};
+  },[restFromUrl,restReturnId,clearRestReturn,refreshRestTimer,initial.id,deviceId,flush,stopAlert]);
+  useEffect(()=>{if(!nextSet)return;const timer=setTimeout(()=>setNextSet(null),5000);return()=>clearTimeout(timer);},[nextSet]);
   useEffect(() => {
     function beforeUnload(event: BeforeUnloadEvent) {
       if (revision.current > savedRevision.current) { event.preventDefault(); event.returnValue = ""; }
@@ -99,7 +140,7 @@ function WorkoutSession({ initial, onFinish }: { initial: WorkoutDraft; onFinish
   return <><div className="section-head"><div><h2>{initial.dayType}</h2><p>{initial.dayLabel} · {initial.planName}</p><p className="hint">Started {dateLabel(initial.startedAt)}</p></div><div className="workout-session-tools"><WorkoutClock startedAt={initial.startedAt} /><button className="text-button" onClick={() => setDiscard(true)}>Discard</button></div></div>
     <div className="draft-status" role="status">{saveError ? <><span className="error">Not saved</span><button className="text-button" onClick={() => void flush().catch(() => {})}>Retry</button><button className="text-button" onClick={() => location.reload()}>Reload</button></> : <><Icon name={saving ? "history" : "check"} />{saving ? "Saving sets…" : "Draft saved"}</>}</div>
     {saveError && <p className="error mb-4" role="alert">{saveError}</p>}
-    {exercises.map((e, ei) => <section className="panel log-card" key={e.key}><header><div className="min-w-0"><h3>{e.name}</h3><p>Last: {lastSet(data.workouts, e.name, e.unit)}{e.kind === "assistance" ? " · Less help = harder" : ""}</p></div><span className="tag">{e.step} {e.unit === "level" ? "level step" : e.unit}</span></header><div className="set-table"><div className="set-row labels"><span>Set</span><span>{e.unit === "level" ? "Level" : `${e.kind === "assistance" ? "Support" : "Weight"} · ${e.unit}`}</span><span>Reps</span><span>Done</span></div>{e.sets.map((s, si) => <div className={`set-row ${s.done ? "checked" : ""}`} key={si}><span className="set-number">{si + 1}</span><div className="load-input"><button aria-label={`Decrease ${e.name} set ${si + 1} ${e.unit === "level" ? "level" : "weight"}`} onClick={() => setValue(ei, si, "load", stepLoad(s.load, e.step, -1))}>−</button><input aria-label={`${e.name} set ${si + 1} ${e.unit === "level" ? "level" : `weight in ${e.unit}`}`} type="number" inputMode={e.unit === "level" ? "numeric" : "decimal"} min="0" max="100000" step={e.unit === "level" ? 1 : .01} value={s.load} onChange={event => setValue(ei, si, "load", Math.max(0, Math.min(100000, e.unit === "level" ? Math.round(Number(event.target.value) || 0) : Math.round((Number(event.target.value) || 0) * 100) / 100)))} /><button aria-label={`Increase ${e.name} set ${si + 1} ${e.unit === "level" ? "level" : "weight"}`} onClick={() => setValue(ei, si, "load", stepLoad(s.load, e.step, 1))}>+</button></div><input className="reps" aria-label={`${e.name} set ${si + 1} reps`} type="number" inputMode="numeric" min="1" max="999" value={s.reps} onChange={event => setValue(ei, si, "reps", Math.max(1, Math.min(999, Math.round(Number(event.target.value) || 1))))} /><button className={`set-check ${s.done ? "complete" : ""}`} aria-pressed={s.done} aria-label={`${s.done ? "Unmark" : "Complete"} ${e.name} set ${si + 1}`} onClick={() => setValue(ei, si, "done", !s.done)}><Icon name="check" /></button></div>)}<div className="flex items-center justify-between pt-3"><button className="text-button" disabled={e.sets.length >= 30} onClick={() => update(items.current.map((old, i) => i === ei ? { ...old, sets: [...old.sets, { ...old.sets.at(-1)!, done: false }] } : old))}><Icon name="plus" />Add set</button>{e.sets.length > 1 && !e.sets.at(-1)!.done && <button className="icon-btn small-icon" aria-label={`Remove last set of ${e.name}`} onClick={() => update(items.current.map((old, i) => i === ei ? { ...old, sets: old.sets.slice(0, -1) } : old))}><Icon name="close" /></button>}</div></div></section>)}
+    {exercises.map((e, ei) => <section className="panel log-card" key={e.key}><header><div className="min-w-0"><h3>{e.name}</h3><p>Last: {lastSet(data.workouts, e.name, e.unit)}{e.kind === "assistance" ? " · Less help = harder" : ""}</p></div><span className="tag">{e.step} {e.unit === "level" ? "level step" : e.unit}</span></header><div className="set-table"><div className="set-row labels"><span>Set</span><span>{e.unit === "level" ? "Level" : `${e.kind === "assistance" ? "Support" : "Weight"} · ${e.unit}`}</span><span>Reps</span><span>Done</span></div>{e.sets.map((s, si) => <div ref={node=>{const key=`${e.key}:${si}`;if(node)setRows.current.set(key,node);else setRows.current.delete(key);}} data-set-key={`${e.key}:${si}`} className={`set-row ${s.done ? "checked" : ""} ${nextSet?.key===e.key&&nextSet.setIndex===si?"next-set":""}`} key={si}><span className="set-number">{si + 1}</span><div className="load-input"><button aria-label={`Decrease ${e.name} set ${si + 1} ${e.unit === "level" ? "level" : "weight"}`} onClick={() => setValue(ei, si, "load", stepLoad(s.load, e.step, -1))}>−</button><input aria-label={`${e.name} set ${si + 1} ${e.unit === "level" ? "level" : `weight in ${e.unit}`}`} type="number" inputMode={e.unit === "level" ? "numeric" : "decimal"} min="0" max="100000" step={e.unit === "level" ? 1 : .01} value={s.load} onChange={event => setValue(ei, si, "load", Math.max(0, Math.min(100000, e.unit === "level" ? Math.round(Number(event.target.value) || 0) : Math.round((Number(event.target.value) || 0) * 100) / 100)))} /><button aria-label={`Increase ${e.name} set ${si + 1} ${e.unit === "level" ? "level" : "weight"}`} onClick={() => setValue(ei, si, "load", stepLoad(s.load, e.step, 1))}>+</button></div><input className="reps" aria-label={`${e.name} set ${si + 1} reps`} type="number" inputMode="numeric" min="1" max="999" value={s.reps} onChange={event => setValue(ei, si, "reps", Math.max(1, Math.min(999, Math.round(Number(event.target.value) || 1))))} /><button className={`set-check ${s.done ? "complete" : ""}`} aria-pressed={s.done} aria-label={`${s.done ? "Unmark" : "Complete"} ${e.name} set ${si + 1}`} onClick={() => setValue(ei, si, "done", !s.done)}><Icon name="check" /></button></div>)}<div className="flex items-center justify-between pt-3"><button className="text-button" disabled={e.sets.length >= 30} onClick={() => update(items.current.map((old, i) => i === ei ? { ...old, sets: [...old.sets, { ...old.sets.at(-1)!, done: false }] } : old))}><Icon name="plus" />Add set</button>{e.sets.length > 1 && !e.sets.at(-1)!.done && <button className="icon-btn small-icon" aria-label={`Remove last set of ${e.name}`} onClick={() => update(items.current.map((old, i) => i === ei ? { ...old, sets: old.sets.slice(0, -1) } : old))}><Icon name="close" /></button>}</div></div></section>)}
     <div className="session-bar"><span className="text-xs">{done} / {total} sets</span><button className="btn primary" disabled={!done || busy || saving || Boolean(saveError)} onClick={() => void finish()}><Icon name="check" />Finish workout</button></div>
     {discard && <Modal title="Discard workout?" onClose={() => setDiscard(false)} footer={<><button className="btn" onClick={() => setDiscard(false)}>Keep going</button><button className="btn primary" disabled={busy} onClick={() => void discardWorkout()}>Discard workout</button></>}><p>These sets will not be added to history.</p></Modal>}
   </>;

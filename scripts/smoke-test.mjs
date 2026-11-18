@@ -335,6 +335,7 @@ try {
   assert.equal(timerData.restTimer.id, rest.id, "Saving an already checked set never restarts its rest");
   sql(`UPDATE "RestTimer" SET "endsAt"=NOW()-INTERVAL '10 minutes' WHERE "id"='${rest.id}'`);
   assert.equal((await restStatus(timerUser.cookie, rest.id)).active, false, "Very old deadlines do not reopen a stale rest alert");
+  assert.equal((await (await fetch(`${base}/api/rest/${rest.id}?return=1`,{headers:{Cookie:timerUser.cookie}})).json()).target,null,"Old rest notification cannot scroll a workout");
   assert.deepEqual(dispatchFakeWorker(), [], "Stale deadlines do not produce late notifications");
   await saveTimerSets([false, false]);
   await saveTimerSets([true, false], 0);
@@ -344,6 +345,9 @@ try {
   timerData = await api(timerUser.cookie);
   assert.equal(timerData.restTimer.id, rest.id, "Rest deadline survives app process replacement");
   sql(`UPDATE "RestTimer" SET "endsAt"=NOW()-INTERVAL '1 second' WHERE "id"='${rest.id}'`);
+  const returned=await fetch(`${base}/api/rest/${rest.id}?return=1`,{headers:{Cookie:timerUser.cookie}});
+  assert.equal((await returned.json()).target.draftId,timerData.draft.id,"Rest-return metadata points to the current owned draft");
+  assert.equal((await (await fetch(`${base}/api/rest/${rest.id}?return=1`,{headers:{Cookie:b.cookie}})).json()).target,null,"Another user cannot inspect rest navigation metadata");
   const sends = dispatchFakeWorker();
   assert.equal((await restStatus(timerUser.cookie, rest.id)).active, true, "Due notification is valid for the owning registered device");
   assert.equal(sends.length, 1, "Concurrent workers and repeated scans send only once");
@@ -351,7 +355,17 @@ try {
   assert.equal(sends[0].payload.exerciseName, "Assisted pull-up");
   assert.equal(sends[0].endpoint, subscription.endpoint);
   assert.deepEqual(dispatchFakeWorker(), [], "There are no reminder notifications");
-  timerData = await api(timerUser.cookie, { action: "ack-rest", timerId: rest.id });
+  const returnBody={draftId:timerData.draft.id,deviceId};
+  const acceptReturn=async(cookie,body=returnBody,headers={})=>{
+    const response=await fetch(`${base}/api/rest/${rest.id}`,{method:"POST",headers:{Cookie:cookie,Origin:origin,"Content-Type":"application/json",...headers},body:JSON.stringify(body)});
+    return {status:response.status,...await response.json()};
+  };
+  assert.equal((await acceptReturn(b.cookie)).target,null);
+  assert.equal((await acceptReturn(timerUser.cookie,returnBody,{Origin:"https://untrusted.example"})).status,403);
+  assert.equal((await acceptReturn(timerUser.cookie,{...returnBody,draftId:"wrong-draft"})).target,null);
+  assert.equal((await acceptReturn(timerUser.cookie)).target.draftId,timerData.draft.id);
+  assert.equal((await acceptReturn(timerUser.cookie)).target,null,"Repeated or stale notification tap cannot scroll again");
+  timerData=await api(timerUser.cookie);
   assert.equal(timerData.restTimer, null);
   assert.equal((await restStatus(timerUser.cookie, rest.id)).active, false);
 

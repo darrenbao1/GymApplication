@@ -18,15 +18,51 @@ export async function runCycleBrowserTests({base,origin,cookie,api,sql,userId}) 
     page.on("pageerror",e=>errors.push(e.message));
     const lift={key:"ui-push",exerciseId:"bench",unit:"kg",kind:"resistance",step:2.5,sets:2,reps:8,load:20,rest:120};
     await api(cookie,{action:"save-plan",planId:null,expectedActiveId:null,expectedVersion:null,name:"Flexible split",timeZone:"Asia/Singapore",days:[{type:"Push",exercises:[lift]},{type:"Rest",exercises:[]},{type:"Legs",exercises:[{...lift,key:"ui-leg"}]},{type:"Upper",exercises:[{...lift,key:"ui-upper"}]}]});
-    await page.goto(`${base}/workout`);
+    await page.goto(`${base}/plan`);
+    await page.getByText("Cycle 1",{exact:true}).waitFor();
+    assert.equal(await page.locator(".routine-day").count(),4);
+    assert.equal(await page.getByTestId("routine-day-0").getAttribute("data-next"),"true");
+    await page.getByTestId("routine-day-3").getByRole("button",{expanded:false}).click();
+    assert.equal(await page.getByTestId("routine-day-0").getAttribute("data-next"),"true","Browsing Upper does not change the suggested Push");
+    await page.getByRole("button",{name:"Start workout",exact:true}).click();
+    await page.getByTestId("workout-elapsed").waitFor();
+    assert.equal((await api(cookie)).draft.dayIndex,0,"Main Start uses the highlighted day");
+    await page.getByRole("button",{name:"Discard",exact:true}).click();
+    await page.getByRole("button",{name:"Discard workout",exact:true}).click();
+    await page.locator(".mobile-nav").getByRole("button",{name:"Plan",exact:true}).click();
+    await page.getByTestId("routine-day-3").getByRole("button",{expanded:false}).click();
+    await page.getByRole("button",{name:"Start Day 4 Upper",exact:true}).click();
     const card=page.getByTestId("next-workout");
-    await card.getByRole("heading",{name:"Push",exact:true}).waitFor();
+    await page.getByTestId("workout-elapsed").waitFor();
     await page.evaluate(()=>document.fonts.ready);
     assert(await page.evaluate(()=>document.fonts.check('500 14px "Inter Variable"')&&getComputedStyle(document.body).fontFamily.includes("Inter Variable")),"Real Inter font loads");
-    await page.getByRole("button",{name:"Change",exact:true}).click();
-    await page.getByRole("button",{name:"Start Day 4 Upper",exact:true}).click();
     await page.getByRole("button",{name:"Complete Barbell bench press set 1",exact:true}).click();
     await page.getByTestId("rest-timer").waitFor();
+    let restState=await api(cookie);
+    const returnId=restState.restTimer.id;
+    sql(`UPDATE "RestTimer" SET "endsAt"=NOW()-INTERVAL '1 second' WHERE "id"='${returnId}'`);
+    // A notification click message must retain unsaved edits and reveal the
+    // next row, with its preceding completed row visible above it.
+    await page.getByRole("spinbutton",{name:"Barbell bench press set 2 weight in kg",exact:true}).fill("25");
+    await page.evaluate(id=>navigator.serviceWorker.dispatchEvent(new MessageEvent("message",{data:{type:"REST_NOTIFICATION_CLICK",timerId:id}})),returnId);
+    await page.locator(".next-set").waitFor();
+    assert.equal(await page.getByRole("spinbutton",{name:"Barbell bench press set 2 weight in kg",exact:true}).inputValue(),"25");
+    assert.equal(await page.evaluate(()=>document.activeElement?.tagName),"INPUT","Returning does not move keyboard focus");
+    const previous=await page.locator('[data-set-key="ui-upper:0"]').boundingBox();
+    const nextRow=await page.locator('[data-set-key="ui-upper:1"]').boundingBox();
+    assert(previous.y>=54&&nextRow.y+nextRow.height<770,"Previous and next set are visible above the workout controls");
+    await page.screenshot({path:".runtime/test-results/rest-return-390.png",fullPage:false});
+    assert.equal((await api(cookie)).restTimer,null,"Notification return acknowledges rest");
+    // A stale tap does not highlight an unrelated row or alter the draft.
+    await page.reload();
+    await page.getByTestId("workout-elapsed").waitFor();
+    await page.evaluate(id=>navigator.serviceWorker.dispatchEvent(new MessageEvent("message",{data:{type:"REST_NOTIFICATION_CLICK",timerId:id}})),returnId);
+    assert.equal(await page.locator(".next-set").count(),0);
+    // Start another real countdown for the master-off cancellation regression.
+    await page.getByRole("button",{name:"Unmark Barbell bench press set 1",exact:true}).click();
+    await page.getByRole("button",{name:"Complete Barbell bench press set 1",exact:true}).click();
+    await page.getByTestId("rest-timer").waitFor();
+
     await page.locator(".mobile-nav").getByRole("button",{name:"Profile",exact:true}).click();
     await page.getByRole("heading",{name:"Timers",exact:true}).waitFor();
     assert.equal(await page.getByRole("checkbox").count(),2);
@@ -83,6 +119,19 @@ export async function runCycleBrowserTests({base,origin,cookie,api,sql,userId}) 
     await page.getByRole("heading",{name:"Workout saved",exact:true}).waitFor();
     await page.getByRole("button",{name:"Done",exact:true}).click();
     await card.getByRole("heading",{name:"Push",exact:true}).waitFor();
+    await page.locator(".mobile-nav").getByRole("button",{name:"Plan",exact:true}).click();
+    await page.getByTestId("routine-day-3").getByText("Done",{exact:true}).waitFor();
+    assert.equal(await page.getByTestId("routine-day-0").getAttribute("data-next"),"true");
+    await page.getByTestId("routine-day-3").getByRole("button",{expanded:false}).click();
+    await page.getByTestId("routine-day-3").getByText("1 sets logged this cycle",{exact:true}).waitFor();
+    assert(await page.getByRole("button",{name:"Start Day 4 Upper",exact:true}).isDisabled());
+    for(const width of [320,390,1280]) {
+      await page.setViewportSize({width,height:844});
+      assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`Routine fits ${width}`);
+      await page.screenshot({path:`.runtime/test-results/routine-overview-${width}.png`,fullPage:true});
+    }
+    await page.setViewportSize({width:390,height:844});
+    await page.locator(".mobile-nav").getByRole("button",{name:"Workout",exact:true}).click();
     await card.getByRole("button",{name:"Skip this workout",exact:true}).click();
     await page.getByLabel("Reason (optional)",{exact:true}).fill("Sick");
     await page.getByRole("button",{name:"Skip workout",exact:true}).click();

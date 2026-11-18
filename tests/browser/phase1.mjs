@@ -82,13 +82,13 @@ export async function runBrowserTests({ base, cookie, origin }) {
     await settings("Assisted pull-up", 30, "assistance");
     await page.getByRole("button", { name: "Use plan", exact: true }).click();
     await page.getByRole("heading", { name: "Weekly A", exact: true }).waitFor();
-    await page.getByRole("button", { name: /^Mon/ }).click();
+    await page.getByTestId("routine-day-0").getByRole("button", { expanded:false }).first().click();
     await page.getByRole("button", { name: "More assistance", exact: true }).click();
     await page.getByText("32.5 kg", { exact: true }).waitFor();
     await page.getByRole("button", { name: "Less assistance", exact: true }).click();
     await page.getByText("30 kg", { exact: true }).waitFor();
     await page.screenshot({ path: ".runtime/test-results/plan-desktop.png", fullPage: true });
-    await page.getByRole("button", { name: "Start workout", exact: true }).click();
+    await page.getByRole("button", { name: "Start Monday Upper", exact: true }).click();
     await page.getByTestId("workout-elapsed").waitFor();
     await page.waitForFunction(() => /^0:\d{2}$/.test(document.querySelector('[data-testid="workout-elapsed"]')?.textContent?.trim() || ""));
     const draftWriteErrors = [];
@@ -119,7 +119,7 @@ export async function runBrowserTests({ base, cookie, origin }) {
     } finally { releaseFirstSave(); }
     await nav("Plan").click();
     await page.getByRole("heading", { name: "Weekly A", exact: true }).waitFor();
-    await page.getByRole("button", { name: /^Mon/ }).click();
+    await page.getByTestId("routine-day-0").getByRole("button", { expanded:false }).first().click();
     await page.getByRole("button", { name: "Resume workout", exact: true }).click();
     await page.getByText("Draft saved", { exact: true }).waitFor();
     assert.equal(await page.getByRole("spinbutton", { name: "Barbell bench press set 2 weight in kg", exact: true }).inputValue(), "57.5");
@@ -137,7 +137,7 @@ export async function runBrowserTests({ base, cookie, origin }) {
     // Navigation must wait for queued edits, including edits made during a save.
     await nav("Plan").click();
     await page.getByRole("heading", { name: "Weekly A", exact: true }).waitFor();
-    await page.getByRole("button", { name: /^Mon/ }).click();
+    await page.getByTestId("routine-day-0").getByRole("button", { expanded:false }).first().click();
     await page.getByRole("button", { name: "Resume workout", exact: true }).click();
     await page.getByText("Draft saved", { exact: true }).waitFor();
     await page.reload();
@@ -188,6 +188,7 @@ export async function runBrowserTests({ base, cookie, origin }) {
 
     // Change only future pull-ups to band levels; existing kg logs stay intact.
     await nav("Plan").click();
+    await page.getByTestId("routine-day-0").getByRole("button", { expanded:false }).first().click();
     await page.getByRole("button", { name: "Edit this day", exact: true }).click();
     await page.getByRole("button", { name: "Settings for Assisted pull-up", exact: true }).click();
     await page.getByLabel("Unit", { exact: true }).selectOption("level");
@@ -197,12 +198,13 @@ export async function runBrowserTests({ base, cookie, origin }) {
     await page.screenshot({ path: ".runtime/test-results/band-settings.png", fullPage: true });
     await page.getByRole("dialog").getByRole("button", { name: "Save", exact: true }).click();
     await page.getByRole("button", { name: "Save plan", exact: true }).click();
+    await page.getByTestId("routine-day-0").getByRole("button", { expanded:false }).first().click();
     await page.getByText("Level 4", { exact: true }).waitFor();
     await page.getByRole("button", { name: "More assistance", exact: true }).click();
     await page.getByText("Level 5", { exact: true }).waitFor();
     await page.getByRole("button", { name: "Less assistance", exact: true }).click();
     await page.getByText("Level 4", { exact: true }).waitFor();
-    await page.getByRole("button", { name: "Start workout", exact: true }).click();
+    await page.getByRole("button", { name: "Start Monday Upper", exact: true }).click();
     const bandLevel = () => page.getByRole("spinbutton", { name: "Assisted pull-up set 1 level", exact: true });
     await bandLevel().waitFor();
     const bandData = await (await context.request.get(`${base}/api/training`)).json();
@@ -244,6 +246,7 @@ export async function runBrowserTests({ base, cookie, origin }) {
     await page.getByRole("button", { name: "Save settings", exact: true }).click();
     await page.getByRole("button", { name: "Saved", exact: true }).waitFor();
     await nav("Plan").click();
+    await page.getByRole("button", { name: "Plan options", exact: true }).click();
     await page.getByRole("button", { name: "New plan", exact: true }).click();
     await page.getByLabel("Plan name", { exact: true }).fill("Four-day B");
     await page.getByLabel("Days", { exact: true }).fill("4");

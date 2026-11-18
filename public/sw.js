@@ -92,9 +92,19 @@ self.addEventListener("notificationclick", event => {
   const target = new URL(`/workout?rest=${encodeURIComponent(timerId)}`, self.location.origin).href;
   event.waitUntil((async () => {
     const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-    const client = windows.find(window => new URL(window.url).origin === self.location.origin);
+    const matching=windows.filter(window=>new URL(window.url).origin===self.location.origin);
+    const client = matching.find(window=>new URL(window.url).pathname==="/workout")||matching[0];
     if (client) {
-      await client.navigate(target);
+      let received=false;
+      if (new URL(client.url).pathname==="/workout") {
+        received=await new Promise(resolve=>{
+          const channel=new MessageChannel();
+          const timeout=setTimeout(()=>{channel.port1.close();resolve(false);},1500);
+          channel.port1.onmessage=event=>{clearTimeout(timeout);channel.port1.close();resolve(event.data?.received===true);};
+          client.postMessage({type:"REST_NOTIFICATION_CLICK",timerId},[channel.port2]);
+        });
+      }
+      if(!received) await client.navigate(target);
       await client.focus();
     } else { await self.clients.openWindow(target); }
   })());

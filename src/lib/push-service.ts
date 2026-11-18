@@ -40,3 +40,25 @@ export async function pushDeviceEnabled(userId: string, value: unknown) {
   const id = deviceId(value);
   return Boolean(await getDb().pushDevice.findFirst({where:{id,userId},select:{id:true}}));
 }
+
+export async function restReturnTarget(userId:string,timerId:string) {
+  return findRestReturn(getDb(),userId,timerId);
+}
+
+async function findRestReturn(store:Prisma.TransactionClient,userId:string,timerId:string) {
+  if (!/^[A-Za-z0-9_-]{1,100}$/.test(timerId)) return null;
+  const timer=await store.restTimer.findFirst({where:{id:timerId,userId,cancelledAt:null,acknowledgedAt:null,endsAt:{lte:new Date(Date.now()+5000),gte:new Date(Date.now()-300_000)}},select:{draftId:true,exerciseKey:true,setIndex:true,deviceId:true}});
+  if (!timer || !await store.workoutDraft.findFirst({where:{id:timer.draftId,userId},select:{id:true}})) return null;
+  return timer;
+}
+
+export async function acknowledgeRestReturn(userId:string,timerId:string,input:unknown) {
+  const value=object(input), expectedDraft=text(value.draftId,"Workout",100), expectedDevice=deviceId(value.deviceId);
+  return getDb().$transaction(async store=>{
+    await store.$queryRaw`SELECT "id" FROM "user" WHERE "id"=${userId} FOR UPDATE`;
+    const target=await findRestReturn(store,userId,timerId);
+    if (!target || target.draftId!==expectedDraft || target.deviceId!==expectedDevice) return null;
+    await store.restTimer.update({where:{id:timerId},data:{acknowledgedAt:new Date(),version:{increment:1}}});
+    return target;
+  });
+}

@@ -287,6 +287,16 @@
       <h2>Units + two timer switches</h2>
       <ul class="tasks"><li>Profile keeps kg / lb. Remove Weight step and Goal from this page.</li><li>Configure the weight or level step per lift in the plan editor.</li><li>Rest timer: on / off for countdown and available alerts. Keep screen on remains separate.</li><li>Save choices on this device. Existing settings migrate to the combined rest control; existing lift settings and workout logs stay unchanged.</li></ul>
     </article>
+    <article style="--color:var(--green);margin-top:18px">
+      <div class="card-head"><span class="id">F20 · ROUTINE OVERVIEW</span><span class="badge">Implemented locally</span></div>
+      <h2>All days, one column</h2>
+      <ul class="tasks"><li>Show the current cycle number above a vertical routine list. Tap a day to expand its lifts and settings; one day stays open at a time.</li><li>Highlight the next workout with a dark border. Completed workouts are green with a check; skipped and rest days have clear labels.</li><li>Show lift marks and logged-set counts only from this cycle. Finishing a partial workout does not invent sets for other lifts.</li><li>Main Start follows the highlighted workout, independent of the expanded day. Start this day explicitly chooses another day. Open drafts take priority with Resume workout.</li></ul>
+    </article>
+    <article style="--color:var(--blue);margin-top:18px">
+      <div class="card-head"><span class="id">F21 · RETURN FROM REST</span><span class="badge">Implemented locally</span></div>
+      <h2>Tap notification → next set</h2>
+      <ul class="tasks"><li>Open or focus Workout when a rest notification is tapped. Reuse an existing workout window without reloading unsaved edits.</li><li>Validate the owned current draft, device and rest timer before acknowledging it and scrolling.</li><li>Highlight the next unchecked set for five seconds; keep the preceding row visible. Move to the next exercise if the current one is finished.</li><li>Do not focus inputs or change set values. Ignore old, replaced, acknowledged or unrelated timers.</li></ul>
+    </article>
     <section class="questions" aria-labelledby="open-questions">
       <h2 id="open-questions">Decisions to return to</h2>
       <ul>
@@ -300,6 +310,6 @@
       </ul>
     </section>
   </main>
-  <footer>Feature record · F10–F19 are implemented locally. Cycle, API, worker and browser verification is recorded in the implementation plan. Real notification delivery still needs VAPID setup, permission and physical-phone verification.<br>Keep function IDs stable. Mark a function complete only after its agreed behaviour is implemented and verified. Add new ideas here as the backlog grows.</footer>
+  <footer>Feature record · F10–F21 are implemented locally. Cycle, API, worker and browser verification is recorded in the implementation plan. Real notification delivery still needs VAPID setup, permission and physical-phone verification.<br>Keep function IDs stable. Mark a function complete only after its agreed behaviour is implemented and verified. Add new ideas here as the backlog grows.</footer>
 </body>
 </html>
