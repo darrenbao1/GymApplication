@@ -7,7 +7,33 @@ name: socialgym-updater
 
 services:
   wud:
-    image: getwud/wud:9
+    image: getwud/wud:9.8.0
+    # Compatibility workaround for Docker Desktop's containerd image store:
+    # image inspection can return blank platform fields even while the container
+    # has a valid platform descriptor. Use that descriptor as a fallback.
+    # Pin WUD while this source-level workaround is needed. No custom image build.
+    command:
+      - sh
+      - -c
+      - |
+        set -eu
+        node <<'NODE'
+        const fs = require('node:fs');
+        const path = 'dist/watchers/providers/docker/Docker.js';
+        let source = fs.readFileSync(path, 'utf8');
+        const changes = [
+          ['const architecture = image.Architecture;', 'const architecture = image.Architecture || container.ImageManifestDescriptor?.platform?.architecture;'],
+          ['const os = image.Os;', 'const os = image.Os || container.ImageManifestDescriptor?.platform?.os;'],
+        ];
+        for (const [before, after] of changes) {
+          if (source.includes(after)) continue;
+          if (!source.includes(before)) throw new Error('WUD platform workaround needs review for this version');
+          source = source.replace(before, after);
+        }
+        fs.writeFileSync(path, source);
+        console.log('WUD platform metadata fallback ready');
+        NODE
+        exec /usr/bin/entrypoint.sh node dist/index
     restart: unless-stopped
     ports:
       - "127.0.0.1:${WUD_PORT:-3003}:3000"
