@@ -1,7 +1,12 @@
 .env
 .env.*
 !.env.example
+!.env.development.example
 .runtime/
 node_modules/
 *.tar
 *.log
+.next/
+src/generated/
+*.tsbuildinfo
+coverage/

@@ -1,0 +1,23 @@
+# Optional source-development database. Separate from hosting dev/prod projects.
+# Always pass -p socialgym-source-development; the root .env may name a hosting project.
+name: socialgym-source-development
+services:
+  db:
+    image: postgres:17-alpine@sha256:a77aa70e641402a21411b92b721c58d10f23b50ae5fdd2333efd22d166e1e5f7
+    environment:
+      POSTGRES_USER: socialgym
+      POSTGRES_PASSWORD: local-development-only
+      POSTGRES_DB: socialgym
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - source_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U socialgym -d socialgym"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    labels:
+      wud.watch: "false"
+volumes:
+  source_postgres_data:

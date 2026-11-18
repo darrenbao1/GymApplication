@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>SocialGym · Function list</title>
+  <style>
+    :root { --bg:#141719; --panel:#1d2226; --box:#252b30; --ink:#e5ebed; --muted:#a2adb4; --line:#39434a; --green:#64d4a0; --purple:#c7a0f2; --blue:#75aff8; --teal:#5dd2c8; --yellow:#eec76d; --orange:#ffad74; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:var(--bg); color:var(--ink); font:13px/1.6 system-ui,"Segoe UI",sans-serif; }
+    header { display:flex; align-items:center; gap:20px; flex-wrap:wrap; padding:16px 20px; border-bottom:1px solid var(--line); background:var(--panel); }
+    h1 { font-size:18px; margin:0; }
+    header small { color:var(--muted); }
+    nav { margin-left:auto; display:flex; gap:16px; flex-wrap:wrap; }
+    a { color:var(--blue); text-underline-offset:3px; }
+    a:focus-visible { outline:2px solid var(--blue); outline-offset:4px; }
+    .status { display:flex; gap:18px; flex-wrap:wrap; padding:11px 20px; border-bottom:1px solid var(--line); color:var(--muted); font-size:11px; }
+    .status strong { color:var(--ink); }
+    main { max-width:1180px; margin:auto; padding:24px 20px; }
+    .flow { display:flex; align-items:center; gap:12px; flex-wrap:wrap; padding:16px 18px; margin-bottom:24px; border:1px solid var(--line); background:var(--panel); border-radius:5px; }
+    .flow span { color:var(--muted); }
+    .flow b { color:var(--orange); font-weight:400; }
+    .grid { display:grid; grid-template-columns:1fr 1fr; gap:18px; }
+    article { padding:18px; border:1px solid var(--line); border-left:4px solid var(--color); border-radius:5px; background:var(--box); }
+    .card-head { display:flex; align-items:center; gap:12px; margin-bottom:6px; }
+    .id { color:var(--color); font:11px Consolas,monospace; }
+    .badge { margin-left:auto; color:var(--muted); font-size:10px; border:1px solid var(--line); padding:2px 8px; border-radius:4px; }
+    .badge.question { color:var(--yellow); border-color:#76643d; }
+    h2 { font-size:16px; margin:8px 0 12px; }
+    h3 { font-size:12px; color:var(--color); margin:15px 0 7px; }
+    ul { padding:0; margin:0; list-style:none; }
+    .tasks li { position:relative; padding-left:20px; margin:9px 0; }
+    .tasks li::before { content:"□"; position:absolute; left:0; color:var(--muted); }
+    .suggestions { margin-top:12px; padding:11px 12px; border:1px solid var(--line); border-radius:4px; color:var(--muted); font-size:12px; }
+    .example { margin-top:14px; padding-top:12px; border-top:1px solid var(--line); color:var(--muted); font-size:12px; }
+    .example strong { color:var(--ink); }
+    .wide { grid-column:1 / -1; }
+    .questions { padding:18px; margin-top:24px; border:1px solid #76643d; border-left:4px solid var(--yellow); border-radius:5px; background:#302c23; }
+    .questions h2 { margin-top:0; }
+    .questions li { margin:8px 0; padding-left:15px; position:relative; color:#dccda9; }
+    .questions li::before { content:"•"; position:absolute; left:0; }
+    footer { padding:13px 20px; border-top:1px solid var(--line); color:var(--muted); font-size:11px; }
+    @media(max-width:720px) { .grid { grid-template-columns:1fr; } .wide { grid-column:auto; } nav { margin-left:0; } }
+    @media print { body { font-size:11px; } article { break-inside:avoid; } nav { display:none; } }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>SocialGym · Function list</h1>
+    <small>Ideas → agreed behaviour → implemented → verified</small>
+    <nav aria-label="Documentation"><a href="phase1.html">Phase 1 preview</a><a href="project-flow.html">Project flow</a><a href="applicationStack.html">Application stack</a><a href="infrastructure.html">Infrastructure</a></nav>
+  </header>
+  <div class="status"><span><strong>Phase 1 coded locally</strong> · Local API and browser checks passed</span><span>Google-account verification pending · Design preview remains separate</span><span>Working backlog · November 18, 2026</span></div>
+  <main>
+    <div class="flow" aria-label="Proposed user flow"><strong>Google login</strong><b aria-hidden="true">→</b><span>Create plan</span><b aria-hidden="true">→</b><span>Choose number of days</span><b aria-hidden="true">→</b><span>Name each day</span><b aria-hidden="true">→</b><span>Add lifts</span><b aria-hidden="true">→</b><span>Configure increments</span></div>
+    <div class="grid">
+      <article style="--color:var(--green)">
+        <div class="card-head"><span class="id">F01 · ACCOUNT</span><span class="badge question">Wired · Google check pending</span></div>
+        <h2>Google account login</h2>
+        <ul class="tasks">
+          <li>Provide “Continue with Google” using OAuth / OpenID Connect.</li>
+          <li>Create an application account on the first successful Google login.</li>
+          <li>Recognize the same account on later logins.</li>
+          <li>Maintain a signed-in session and allow sign-out.</li>
+          <li>Require login to access the user’s saved plans.</li>
+        </ul>
+        <div class="example">Sign-in UI and Better Auth callbacks are wired. Missing credentials disable login. A <strong>real Google-account check is still required</strong>.</div>
+      </article>
+      <article style="--color:var(--purple)">
+        <div class="card-head"><span class="id">F02 · PLAN</span><span class="badge">Planned</span></div>
+        <h2>Create a plan with a duration in days</h2>
+        <ul class="tasks">
+          <li>Start plan creation by choosing the number of days.</li>
+          <li>Accept 1–31 whole days in Phase 1.</li>
+          <li>Create one schedule slot for each selected day.</li>
+          <li>For exactly 7 days, show Monday through Sunday.</li>
+          <li>For other durations, show Day 1, Day 2, and so on.</li>
+        </ul>
+        <div class="example"><strong>7 days:</strong> Monday → Sunday<br><strong>10 days:</strong> Day 1 → Day 10</div>
+      </article>
+      <article style="--color:var(--blue)">
+        <div class="card-head"><span class="id">F03 · SCHEDULE DAY</span><span class="badge">Planned</span></div>
+        <h2>Choose or customize the day type</h2>
+        <ul class="tasks">
+          <li>Keep the schedule label separate from the day type: for example, Monday / Upper.</li>
+          <li>Offer suggested day types in a dropdown.</li>
+          <li>Include a “Custom” option that reveals a text field.</li>
+          <li>Store the selected or custom day type as plain text.</li>
+          <li>Let the user change the day type while editing the plan.</li>
+        </ul>
+        <div class="suggestions"><strong>Suggestions:</strong> Upper · Lower · Push · Pull · Legs · Chest · Arms · Back · Shoulders · Full-body</div>
+        <div class="example"><strong>Custom example:</strong> Monday / Squat technique</div>
+      </article>
+      <article style="--color:var(--teal)">
+        <div class="card-head"><span class="id">F04 · EXERCISES</span><span class="badge">Planned</span></div>
+        <h2>Find or create lifts for a day</h2>
+        <ul class="tasks">
+          <li>Provide a curated exercise catalogue.</li>
+          <li>Search the catalogue by exercise name.</li>
+          <li>Select an exercise and add it to a specific plan day.</li>
+          <li>Allow multiple exercises on the same day.</li>
+          <li>Allow the user to create and name a custom exercise when needed.</li>
+          <li>Allow the custom exercise to be added to the day’s exercise list.</li>
+        </ul>
+        <div class="example">A small built-in list is available. A larger external catalogue can be selected later; custom lifts remain private to their owner.</div>
+      </article>
+      <article style="--color:var(--yellow)">
+        <div class="card-head"><span class="id">F05 · LIFT SETTINGS</span><span class="badge">Planned</span></div>
+        <h2>Configure units and the adjustment step</h2>
+        <ul class="tasks">
+          <li>Allow each lift to use a selected unit, initially kg or lb.</li>
+          <li>Store the unit separately from the numeric load.</li>
+          <li>Configure a positive increment / decrement step for the lift.</li>
+          <li>Support decimal steps, such as 1.25 kg or 2.5 kg.</li>
+          <li>Use the configured step when the user adjusts the load with a stepper.</li>
+        </ul>
+        <div class="example"><strong>Example:</strong> 60 kg, step 2.5 kg → next step 62.5 kg.<br>Profile defaults apply to new lifts. Each plan lift stores its own values. Existing loads are not converted when the unit changes.</div>
+      </article>
+      <article style="--color:var(--orange)">
+        <div class="card-head"><span class="id">F06 · SUPPORTED EXERCISES</span><span class="badge question">Controls coded · Meaning to confirm</span></div>
+        <h2>Handle exercises with reversed progression</h2>
+        <h3>Provisional interpretation: assisted exercises</h3>
+        <ul class="tasks">
+          <li>If this means assisted lifts, distinguish assistance load from resistance load.</li>
+          <li>Treat less assistance as progression, rather than more assistance.</li>
+          <li>Use the lift’s configured unit and step for assistance adjustments.</li>
+          <li>Show an assisted-load label and the lower next step; use − / + to adjust manually.</li>
+        </ul>
+        <div class="example"><strong>Possible example:</strong> assisted pull-up, 30 kg assistance → 27.5 kg assistance means progression.<br>Assisted controls are coded. This interpretation of “supported” is <strong>still to confirm</strong>.</div>
+      </article>
+      <article class="wide" style="--color:var(--green)">
+        <div class="card-head"><span class="id">F07 · PERSISTENCE &amp; OWNERSHIP</span><span class="badge">Implemented locally</span></div>
+        <h2>Save and reopen the user’s plan</h2>
+        <ul class="tasks">
+          <li>Save the plan duration, schedule days, day types, exercises, units, and step sizes.</li>
+          <li>Associate the plan with the signed-in user.</li>
+          <li>Reopen the saved plan and edit its configuration.</li>
+          <li>Validate ownership on the server so users cannot read or modify someone else’s private plan.</li>
+        </ul>
+        <div class="example">Plans and settings are stored in PostgreSQL. Server commands validate the signed-in owner on every change.</div>
+      </article>
+      <article class="wide" style="--color:var(--blue)">
+        <div class="card-head"><span class="id">F08 · ACTIVE ROUTINE &amp; HISTORY</span><span class="badge">Implemented locally</span></div>
+        <h2>One active training routine per user</h2>
+        <ul class="tasks">
+          <li>Allow one active routine, such as a 7-day weekly split or a 4-day cycle.</li>
+          <li>Let a new user create their first routine before logging lifts.</li>
+          <li>Confirm replacement before activating a new routine.</li>
+          <li>Archive the previous routine when its replacement becomes active.</li>
+          <li>Allow the user to view past routines and workouts.</li>
+          <li>Keep logged sets associated with the routine and exercise details used at the time.</li>
+          <li>Enforce one active routine with a database partial unique index plus per-user transaction locking.</li>
+        </ul>
+        <div class="example">The real app stores plans, workout drafts and logs in PostgreSQL. <a href="phase1.html">phase1.html</a> remains a separate sample-data design preview.</div>
+      </article>
+    </div>
+    <article style="--color:var(--teal);margin-top:18px">
+      <div class="card-head"><span class="id">F09 · WORKOUT LOG</span><span class="badge">Implemented locally</span></div>
+      <h2>Track sets and keep the workout</h2>
+      <ul class="tasks">
+        <li>Start a workout from the active plan/day.</li>
+        <li>Change weight and reps; add sets and mark completed sets.</li>
+        <li>Autosave one draft to the server, with version checks for other tabs.</li>
+        <li>Finish logs checked sets only; repeat finish requests do not duplicate records.</li>
+        <li>Keep plan, exercise and unit snapshots so later edits do not alter history.</li>
+        <li>Discard an open draft without adding a workout log.</li>
+      </ul>
+      <div class="example">New accounts start empty. Temporary test sessions exist only inside disposable test databases; no production login bypass is added.</div>
+    </article>
+    <section class="questions" aria-labelledby="open-questions">
+      <h2 id="open-questions">Decisions to return to</h2>
+      <ul>
+        <li>Does “supported exercises” mean assisted lifts, such as assisted pull-ups?</li>
+        <li>Should exercise-level defaults be added later? Phase 1 uses profile defaults plus per-plan lift settings.</li>
+        <li>Is the step only for manual load adjustment, or should the app also suggest progression between workouts?</li>
+        <li>How should bodyweight-only exercises be represented? Rest days and per-lift sets/reps are implemented.</li>
+        <li>Which additional units should be supported, and should kg ↔ lb switching convert existing loads?</li>
+        <li>Should a 7-day plan always begin on Monday, or allow a different starting weekday?</li>
+        <li>Should Google registration be open to everyone or limited to approved people initially?</li>
+      </ul>
+    </section>
+  </main>
+  <footer>Phase 1 implementation record · Real Google OAuth verification and deployment remain pending.<br>Keep function IDs stable. Mark a function complete only after its agreed behaviour is implemented and verified. Add new ideas here as the backlog grows.</footer>
+</body>
+</html>

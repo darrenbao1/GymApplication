@@ -18,13 +18,25 @@ concurrency:
 jobs:
   test:
     name: Build and smoke test
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
     steps:
       - name: Check out source
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
+
+      - name: Set up Node for browser tests
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          cache: npm
+
+      - name: Install browser test tools
+        run: npm ci --ignore-scripts --no-fund --no-audit
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
 
       - name: Build application image
         env:
@@ -36,8 +48,8 @@ jobs:
             --label "org.opencontainers.image.revision=$REVISION" \
             --tag socialgym:test .
 
-      - name: Test the running container
-        run: node scripts/smoke-test.mjs socialgym:test
+      - name: Test API and real browser flows
+        run: node scripts/run-browser-tests.mjs socialgym:test
 
       - name: Save the tested image
         if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop')
@@ -45,7 +57,7 @@ jobs:
 
       - name: Pass tested image to publishing job
         if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop')
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: tested-container
           path: /tmp/socialgym-image.tar
@@ -57,14 +69,14 @@ jobs:
     name: Publish tested image to GHCR
     needs: test
     if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop')
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
       contents: read
       packages: write
     steps:
       - name: Download the exact image that passed tests
-        uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
           name: tested-container
           path: /tmp/container
@@ -73,7 +85,7 @@ jobs:
         run: docker load --input /tmp/container/socialgym-image.tar
 
       - name: Log in to GHCR
-        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}

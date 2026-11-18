@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>SocialGym · Project flow</title>
+  <style>
+    :root {
+      --bg: #141719; --panel: #1d2226; --box: #252b30;
+      --ink: #e5ebed; --muted: #a2adb4; --line: #39434a;
+      --page: #64d4a0; --action: #c7a0f2; --logic: #75aff8;
+      --integration: #5dd2c8; --data: #eec76d; --selected: #ffad74;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100dvh; display: flex; flex-direction: column; background: var(--bg); color: var(--ink); font: 13px/1.5 system-ui, "Segoe UI", sans-serif; }
+    header { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; padding: 14px 20px; background: var(--panel); border-bottom: 1px solid var(--line); }
+    h1 { font-size: 18px; margin: 0; }
+    header small { color: var(--muted); }
+    a { color: var(--logic); text-underline-offset: 3px; }
+    a:focus-visible { outline: 2px solid var(--logic); outline-offset: 4px; }
+    .infrastructure { margin-left: auto; border: 1px solid var(--line); border-radius: 5px; padding: 6px 12px; text-decoration: none; }
+    .statusbar { display: flex; gap: 12px; align-items: center; padding: 12px 20px; border-bottom: 1px solid var(--line); font-size: 11px; color: var(--muted); }
+    .statusbar strong { font-size: 13px; color: var(--ink); }
+    .legend { display: flex; flex-wrap: wrap; gap: 18px; padding: 10px 20px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 11px; }
+    .legend i { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 2px; background: var(--color); }
+    .workspace { display: grid; grid-template-columns: minmax(0, 1fr) 320px; flex: 1; min-height: 520px; }
+    #graph { padding: 24px 20px; overflow-x: auto; }
+    #canvas { min-width: 1000px; position: relative; min-height: 420px; } #cables { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; overflow:visible; } #lanes { position:relative; z-index:1; } .node { position:relative; }
+    #lanes { display: grid; grid-template-columns: repeat(5, minmax(160px, 1fr)); gap: 40px; }
+    .lane h2 { margin: 0 0 4px; font-size: 14px; }
+    .node { display:block; margin-top:20px; padding:13px; background:var(--box); border:1px solid var(--line); border-left:4px solid var(--color); border-radius:5px; } .node strong { display:block; font-size:12px; overflow-wrap:anywhere; } .node small { display:block; margin-top:7px; color:var(--muted); font-size:11px; overflow-wrap:anywhere; } .lane p { margin: 0; color: var(--muted); font-size: 11px; }
+    .empty { margin-top: 28px; padding: 22px; border: 1px dashed var(--line); border-radius: 6px; color: var(--muted); max-width: 520px; }
+    .empty strong { display: block; color: var(--ink); margin-bottom: 5px; font-size: 14px; }
+    .empty p { margin: 0; font-size: 12px; }
+    #detail { padding: 22px 20px; border-left: 1px solid var(--line); background: var(--panel); }
+    #detail h2 { margin: 0 0 10px; font-size: 15px; }
+    #detail p { margin: 0; color: var(--muted); font-size: 12px; }
+    footer { padding: 10px 20px; border-top: 1px solid var(--line); color: var(--muted); font-size: 11px; }
+    @media (max-width: 1000px) { .workspace { grid-template-columns: 1fr; } #detail { border-left: 0; border-top: 1px solid var(--line); } }
+    @media (max-width: 550px) { header { gap: 10px; } .infrastructure { margin-left: 0; } header, .statusbar, .legend, footer { padding-left: 14px; padding-right: 14px; } #graph { padding: 20px 14px; } }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>SocialGym · Project flow</h1>
+    <small>Phase 1</small><a href="function-list.html">Function list</a><a href="applicationStack.html">Application stack</a>
+    <a class="infrastructure" href="infrastructure.html">Infrastructure map ↗</a>
+  </header>
+  <div class="statusbar"><strong>Root</strong><span>Implemented locally · Real Google sign-in check pending</span></div>
+  <div class="legend" aria-label="Map categories">
+    <span style="--color: var(--page)"><i></i>Pages &amp; controls</span>
+    <span style="--color: var(--action)"><i></i>User actions</span>
+    <span style="--color: var(--logic)"><i></i>Application logic</span>
+    <span style="--color: var(--integration)"><i></i>Integrations</span>
+    <span style="--color: var(--data)"><i></i>Data</span>
+  </div>
+  <main class="workspace">
+    <section id="graph" aria-label="Project flow canvas">
+      <div id="canvas"><svg id="cables" aria-hidden="true"></svg>
+        <!-- Keep cards aligned with the implemented source files as features are added. -->
+        <div id="lanes">
+          <section class="lane"><h2>Pages</h2><p>What users see</p>
+            <article class="node" id="home" style="--color:var(--page)"><strong>Home → Sign-in</strong><small>/ · /sign-in<br>src/components/sign-in.tsx</small></article>
+            <article class="node" id="plan" style="--color:var(--page)"><strong>Plan</strong><small>/plan · /plan/new · /plan/edit<br>One active split; day/lift settings.</small></article>
+            <article class="node" id="workout" style="--color:var(--page)"><strong>Workout</strong><small>/workout<br>Weight · reps · checked sets.</small></article>
+            <article class="node" id="history" style="--color:var(--page)"><strong>History / Profile</strong><small>/history · /profile<br>Past plans, logs and defaults.</small></article>
+          </section>
+          <section class="lane"><h2>User actions</h2><p>What starts a request</p>
+            <article class="node" id="login" style="--color:var(--action)"><strong>Continue with Google</strong><small>Google redirect → callback → session.</small></article>
+            <article class="node" id="saveplan" style="--color:var(--action)"><strong>Save / replace plan</strong><small>New plan archives the old one.<br>Open workout blocks plan changes.</small></article>
+            <article class="node" id="savesets" style="--color:var(--action)"><strong>Save sets → Finish</strong><small>Autosave draft in order.<br>Only checked sets enter history.</small></article>
+            <article class="node" id="read" style="--color:var(--action)"><strong>View / update</strong><small>Read history; save profile defaults.<br>Custom exercises are private.</small></article>
+          </section>
+          <section class="lane"><h2>Server routes</h2><p>Session required for app data</p>
+            <article class="node" id="authapi" style="--color:var(--logic)"><strong>/api/auth/*</strong><small>Better Auth<br>Password login disabled.</small></article>
+            <article class="node" id="trainingapi" style="--color:var(--logic)"><strong>/api/training</strong><small>GET: user data<br>POST: validated commands<br>Session + origin + body-size checks.</small></article>
+            <article class="node" id="layout" style="--color:var(--logic)"><strong>Protected layout</strong><small>src/app/(training)/layout.tsx<br>No session → /sign-in.</small></article>
+            <article class="node" id="health" style="--color:var(--logic)"><strong>Health</strong><small>/health: app alive<br>/api/ready: database/auth schema.</small></article>
+          </section>
+          <section class="lane"><h2>Server logic</h2><p>Prisma → PostgreSQL</p>
+            <article class="node" id="auth" style="--color:var(--integration)"><strong>Better Auth + Prisma</strong><small>src/lib/auth.ts<br>Google identity + server sessions.</small></article>
+            <article class="node" id="service" style="--color:var(--integration)"><strong>Training service</strong><small>training-service.ts<br>Owner checks · user-row lock<br>Version checks · input validation.</small></article>
+            <article class="node" id="snapshot" style="--color:var(--integration)"><strong>Snapshot rules</strong><small>Draft keeps plan/lift details.<br>Finish is safe to retry.<br>Later plan edits do not rewrite logs.</small></article>
+          </section>
+          <section class="lane"><h2>Stored data</h2><p>Private to the signed-in user</p>
+            <article class="node" id="authdata" style="--color:var(--data)"><strong>User / Session / Account</strong><small>Authentication records<br>Verification table included.</small></article>
+            <article class="node" id="plandata" style="--color:var(--data)"><strong>TrainingPlan</strong><small>JSON days + lift settings<br>Partial unique index: one active plan.</small></article>
+            <article class="node" id="draftdata" style="--color:var(--data)"><strong>WorkoutDraft → LoggedWorkout</strong><small>Current draft + version<br>Completed sets saved as snapshots.</small></article>
+            <article class="node" id="profiledata" style="--color:var(--data)"><strong>TrainingProfile / CustomExercise</strong><small>New-lift defaults<br>User's own exercise list.</small></article>
+          </section>
+        </div>
+        <div class="empty"><strong>Phase 1 scope</strong><p>Real app and database flows are coded. Google credentials and a real-account login check are still needed. The separate phase1.html file remains a sample-data design preview.</p></div>
+      </div>
+    </section>
+    <aside id="detail" aria-label="Flow details"><h2>Rules to remember</h2><p>One active plan per user.<br><br>Past plans are read-only.<br><br>Old workouts keep their own details.<br><br>Draft saves reject stale versions.<br><br>New users start empty.<br><br>No production demo-login bypass.</p><h2 style="margin-top:28px">Where to change it</h2><p>UI: src/components/<br><br>API: src/app/api/training/<br><br>Rules: src/lib/training-service.ts<br><br>Schema: prisma/schema.prisma</p></aside>
+  </main>
+  <footer>Phase 1 implementation map · No deployment claimed · Real Google OAuth verification pending.</footer>
+<script>
+const pairs=[['home','login'],['login','authapi'],['authapi','auth'],['auth','authdata'],['plan','saveplan'],['saveplan','trainingapi'],['workout','savesets'],['savesets','trainingapi'],['history','read'],['read','trainingapi'],['trainingapi','service'],['service','plandata'],['service','profiledata'],['trainingapi','snapshot'],['snapshot','draftdata']];
+function draw(){const canvas=document.getElementById('canvas'),svg=document.getElementById('cables'),r=canvas.getBoundingClientRect();svg.setAttribute('viewBox','0 0 '+r.width+' '+r.height);svg.innerHTML='<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#647681"/></marker></defs>';for(const[a,b]of pairs){const x=document.getElementById(a).getBoundingClientRect(),y=document.getElementById(b).getBoundingClientRect(),x1=x.right-r.left,y1=x.top+x.height/2-r.top,x2=y.left-r.left,y2=y.top+y.height/2-r.top,c=Math.max(18,(x2-x1)*.5),p=document.createElementNS('http://www.w3.org/2000/svg','path');p.setAttribute('d','M'+x1+','+y1+' C'+(x1+c)+','+y1+' '+(x2-c)+','+y2+' '+x2+','+y2);p.setAttribute('fill','none');p.setAttribute('stroke','#647681');p.setAttribute('stroke-width','1');p.setAttribute('opacity','.6');p.setAttribute('marker-end','url(#arrow)');svg.appendChild(p);}}
+new ResizeObserver(()=>requestAnimationFrame(draw)).observe(document.getElementById('canvas'));document.fonts.ready.then(draw);
+</script></body>
+</html>

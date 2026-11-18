@@ -1,0 +1,143 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id            String    @id
+  name          String
+  email         String    @unique
+  emailVerified Boolean   @default(false)
+  image         String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  sessions      Session[]
+  accounts      Account[]
+  trainingProfile TrainingProfile?
+  exercises       CustomExercise[]
+  trainingPlans   TrainingPlan[]
+  workoutDraft    WorkoutDraft?
+  workouts        LoggedWorkout[]
+
+  @@map("user")
+}
+
+model Session {
+  id        String   @id
+  expiresAt DateTime
+  token     String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String?
+  userAgent String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("session")
+}
+
+model Account {
+  id                     String    @id
+  accountId              String
+  providerId             String
+  userId                 String
+  user                   User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken            String?
+  refreshToken           String?
+  idToken                String?
+  accessTokenExpiresAt   DateTime?
+  refreshTokenExpiresAt  DateTime?
+  scope                  String?
+  password               String?
+  createdAt              DateTime  @default(now())
+  updatedAt              DateTime  @updatedAt
+
+  @@index([userId])
+  @@unique([providerId, accountId])
+  @@map("account")
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+  @@map("verification")
+}
+
+model TrainingProfile {
+  userId String @id
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  unit String @default("kg")
+  step Float @default(2.5)
+  goal String @default("muscle")
+}
+
+model CustomExercise {
+  id String @id @default(cuid())
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name String
+  group String @default("Custom exercise")
+  createdAt DateTime @default(now())
+
+  @@unique([userId, name])
+}
+
+model TrainingPlan {
+  id String @id @default(cuid())
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name String
+  days Json
+  version Int @default(1)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  archivedAt DateTime?
+  drafts WorkoutDraft[]
+  workouts LoggedWorkout[]
+
+  @@index([userId, archivedAt])
+  // The migration adds a partial unique index on userId WHERE archivedAt IS NULL.
+}
+
+model WorkoutDraft {
+  id String @id @default(cuid())
+  userId String @unique
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  planId String
+  plan TrainingPlan @relation(fields: [planId], references: [id], onDelete: Restrict)
+  planName String
+  dayLabel String
+  dayIndex Int
+  dayType String
+  exercises Json
+  version Int @default(1)
+  startedAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model LoggedWorkout {
+  id String @id @default(cuid())
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  planId String
+  plan TrainingPlan @relation(fields: [planId], references: [id], onDelete: Restrict)
+  sourceDraftId String @unique
+  planName String
+  dayLabel String
+  dayType String
+  exercises Json
+  completedAt DateTime @default(now())
+
+  @@index([userId, completedAt])
+}

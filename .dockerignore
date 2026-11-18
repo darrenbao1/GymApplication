@@ -1,7 +1,20 @@
-# Only these files belong in the application image build context.
+# Explicit build context: no .env files, local dependencies or documentation.
 **
 !Dockerfile
+!package.json
+!package-lock.json
+!next.config.ts
+!next-env.d.ts
+!tsconfig.json
+!postcss.config.mjs
+!eslint.config.mjs
+!prisma.config.ts
+!prisma/
+!prisma/**
+!src/
+!src/**
+src/generated/
+!tests/
+!tests/**
 !public/
 !public/**
-!deploy/
-!deploy/nginx.conf
