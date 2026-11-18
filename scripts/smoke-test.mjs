@@ -42,6 +42,14 @@ function seedUser(label) {
 }
 
 async function api(cookie, command, expected = 200, options = {}) {
+  // Legacy workflow fixtures choose arbitrary plan days; include the current
+  // cycle guard just as both production Start buttons do.
+  if (command?.action === "start-workout" && command.cycleId === undefined) {
+    const current=await api(cookie);
+    const cycle=current.cycles.find(c=>c.planId===command.planId&&!c.closedAt);
+    command={...command,cycleId:cycle?.id,expectedCycleVersion:cycle?.version};
+  }
+
   const headers = { Cookie: cookie, ...options.headers };
   const init = command === undefined ? { headers } : {
     method: "POST", headers: { "Content-Type": "application/json", Origin: origin, ...headers }, body: JSON.stringify(command),
@@ -122,6 +130,9 @@ try {
     body: JSON.stringify({ name: "Not allowed", email: "nobody@example.com", password: "not-enabled-password" }),
   });
   assert.equal(untrustedAuth.status, 403, "Better Auth rejects untrusted origins");
+
+  const { runCycleApiTests } = await import("../tests/browser/cycles-api.mjs");
+  await runCycleApiTests({api,seedUser,sql});
 
   const a = seedUser("API Test A"), b = seedUser("API Test B");
   let data = await api(a.cookie);
@@ -393,6 +404,9 @@ try {
     const browserUser = seedUser("UI Test");
     const { runBrowserTests } = await import("../tests/browser/phase1.mjs");
     await runBrowserTests({ base, cookie: browserUser.cookie, origin });
+    const cycleUser=seedUser("Cycle browser");
+    const { runCycleBrowserTests }=await import("../tests/browser/cycles-ui.mjs");
+    await runCycleBrowserTests({base,origin,cookie:cycleUser.cookie,api,sql,userId:cycleUser.id});
   }
   // A reachable Postgres with an incomplete training schema is not ready.
   sql('ALTER TABLE "TrainingPlan" RENAME TO "TrainingPlan_test_unavailable"');

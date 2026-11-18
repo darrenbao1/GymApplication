@@ -81,6 +81,17 @@ export function RestCountdown({ flush }: { flush: () => Promise<void> }) {
   const timer = data.restTimer;
   const now = useNow(Boolean(timer));
   const left = timer && now !== null ? remainingSeconds(timer.endsAt, now + serverOffset) : null;
+  const [expanded, setExpanded] = useState(false);
+  const island = useRef<HTMLElement>(null);
+  const toggle = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!expanded) return;
+    const outside = (event: PointerEvent) => { if (!island.current?.contains(event.target as Node)) setExpanded(false); };
+    const escape = (event: KeyboardEvent) => { if (event.key === "Escape") { setExpanded(false); toggle.current?.focus(); } };
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("keydown", escape);
+    return () => { document.removeEventListener("pointerdown", outside); document.removeEventListener("keydown", escape); };
+  }, [expanded]);
   if (!timer) return null;
   async function act(action: "extend-rest" | "cancel-rest" | "ack-rest") {
     try {
@@ -88,14 +99,20 @@ export function RestCountdown({ flush }: { flush: () => Promise<void> }) {
       stopAlert();
       if (action === "extend-rest") await mutate({ action, timerId: timer!.id, expectedVersion: timer!.version });
       else await mutate({ action, timerId: timer!.id });
+      setExpanded(false);
       if (action !== "extend-rest") {
         await closeRestNotifications(timer!.id);
       }
     } catch { /* Shared request error preserves the current rest state. */ }
   }
-  return <aside className="rest-countdown" data-testid="rest-timer" aria-label="Rest timer">
-    <div className="rest-countdown-head"><div><p className="rest-label" role="status">{left === 0 ? "Rest done" : "Rest"}</p><strong className="mono" data-testid="rest-remaining">{left === null ? "–:––" : left === 0 ? "Ready" : formatDuration(left)}</strong></div><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8" fill="none" stroke="currentColor" strokeWidth="1.6" /><path d="M9 2h6m-3 0v3m0 4v4l3 2" fill="none" stroke="currentColor" strokeWidth="1.6" /></svg></div>
-    <p className="rest-origin">{timer.exerciseName} · Set {timer.setIndex + 1}</p>
-    <div className="rest-actions">{left === 0 ? <button className="btn rest-ok" disabled={busy} onClick={() => void act("ack-rest")}>OK</button> : <><button className="btn" disabled={busy} onClick={() => void act("extend-rest")}>+30s</button><button className="btn" aria-label="Skip rest" disabled={busy} onClick={() => void act("cancel-rest")}>Skip</button></>}</div>
+  return <aside ref={island} className="rest-island" data-testid="rest-timer" aria-label="Rest timer">
+    <div className="rest-island-main"><button ref={toggle} type="button" className="rest-island-toggle" aria-label="Rest timer controls" aria-expanded={expanded} aria-controls="rest-island-controls" onClick={() => setExpanded(value => !value)}>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8" fill="none" stroke="currentColor" strokeWidth="1.6" /><path d="M9 2h6m-3 0v3m0 4v4l3 2" fill="none" stroke="currentColor" strokeWidth="1.6" /></svg>
+      <span role="status">{left === 0 ? "Rest done" : "Rest"}</span><strong className="mono" data-testid="rest-remaining">{left === null ? "–:––" : left === 0 ? "Ready" : formatDuration(left)}</strong>
+      <svg className={expanded ? "rest-chevron expanded" : "rest-chevron"} viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5" fill="none" stroke="currentColor" strokeWidth="1.6" /></svg>
+    </button>{left === 0 && <button className="rest-island-ok" disabled={busy} onClick={() => void act("ack-rest")}>OK</button>}</div>
+    {expanded && <div className="rest-island-panel" id="rest-island-controls"><p className="rest-origin">{timer.exerciseName} · Set {timer.setIndex + 1}</p>
+      {left !== 0 && <div className="rest-actions"><button className="btn" disabled={busy} onClick={() => void act("extend-rest")}>+30s</button><button className="btn" aria-label="Skip rest" disabled={busy} onClick={() => void act("cancel-rest")}>Skip</button></div>}
+    </div>}
   </aside>;
 }

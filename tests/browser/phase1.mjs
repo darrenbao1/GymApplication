@@ -62,6 +62,7 @@ export async function runBrowserTests({ base, cookie, origin }) {
     const manifest = await manifestResponse.json();
     assert.equal(manifest.name, "SocialGym");
     assert.equal(manifest.display, "standalone");
+    assert.equal(manifest.start_url, "/workout");
     assert(manifest.icons.some(icon => icon.sizes === "192x192"));
     assert(manifest.icons.some(icon => icon.sizes === "512x512"));
     for (const icon of manifest.icons) {
@@ -81,6 +82,7 @@ export async function runBrowserTests({ base, cookie, origin }) {
     await settings("Assisted pull-up", 30, "assistance");
     await page.getByRole("button", { name: "Use plan", exact: true }).click();
     await page.getByRole("heading", { name: "Weekly A", exact: true }).waitFor();
+    await page.getByRole("button", { name: /^Mon/ }).click();
     await page.getByRole("button", { name: "More assistance", exact: true }).click();
     await page.getByText("32.5 kg", { exact: true }).waitFor();
     await page.getByRole("button", { name: "Less assistance", exact: true }).click();
@@ -117,6 +119,7 @@ export async function runBrowserTests({ base, cookie, origin }) {
     } finally { releaseFirstSave(); }
     await nav("Plan").click();
     await page.getByRole("heading", { name: "Weekly A", exact: true }).waitFor();
+    await page.getByRole("button", { name: /^Mon/ }).click();
     await page.getByRole("button", { name: "Resume workout", exact: true }).click();
     await page.getByText("Draft saved", { exact: true }).waitFor();
     assert.equal(await page.getByRole("spinbutton", { name: "Barbell bench press set 2 weight in kg", exact: true }).inputValue(), "57.5");
@@ -134,6 +137,7 @@ export async function runBrowserTests({ base, cookie, origin }) {
     // Navigation must wait for queued edits, including edits made during a save.
     await nav("Plan").click();
     await page.getByRole("heading", { name: "Weekly A", exact: true }).waitFor();
+    await page.getByRole("button", { name: /^Mon/ }).click();
     await page.getByRole("button", { name: "Resume workout", exact: true }).click();
     await page.getByText("Draft saved", { exact: true }).waitFor();
     await page.reload();
@@ -141,7 +145,20 @@ export async function runBrowserTests({ base, cookie, origin }) {
     await page.getByTestId("rest-timer").waitFor();
     const savedRest = (await (await context.request.get(`${base}/api/training`)).json()).restTimer;
     assert(savedRest, "Rest survives navigation and reload");
+    for (const width of [320, 390]) {
+      await page.setViewportSize({width,height:844});
+      await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
+      const island = await page.getByTestId("rest-timer").boundingBox();
+      assert(island && island.height <= 48, "Collapsed rest island stays small");
+      assert(island.y >= 54 && island.y <= 70, "Rest island docks below the top navigation while scrolling");
+      assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "Island fits narrow phones");
+      await page.screenshot({path:`.runtime/test-results/rest-island-${width}.png`,fullPage:false});
+    }
+    await page.setViewportSize({width:1440,height:1050});
+    await page.evaluate(() => scrollTo(0,0));
     await page.screenshot({ path: ".runtime/test-results/workout-rest-desktop.png", fullPage: true });
+    await page.getByRole("button", {name:"Rest timer controls",exact:true}).click();
+    assert.equal(await page.getByRole("button", {name:"Rest timer controls",exact:true}).getAttribute("aria-expanded"), "true");
     await page.getByRole("button", { name: "+30s", exact: true }).click();
     await page.waitForFunction(async ({base, prior}) => {
       const data = await (await fetch(`${base}/api/training`)).json();
@@ -149,6 +166,10 @@ export async function runBrowserTests({ base, cookie, origin }) {
     }, {base, prior:savedRest.id});
     const extendedRest = (await (await context.request.get(`${base}/api/training`)).json()).restTimer;
     assert.equal(Date.parse(extendedRest.endsAt) - Date.parse(savedRest.endsAt), 30_000, "Rest extension adds thirty seconds");
+    await page.getByRole("button", {name:"Rest timer controls",exact:true}).click();
+    await page.keyboard.press("Escape");
+    assert.equal(await page.getByRole("button", {name:"Rest timer controls",exact:true}).getAttribute("aria-expanded"), "false");
+    await page.getByRole("button", {name:"Rest timer controls",exact:true}).click();
     await page.getByRole("button", { name: "Skip rest", exact: true }).click();
     await page.getByTestId("rest-timer").waitFor({state:"hidden"});
     assert.equal(await page.getByRole("spinbutton", { name: "Barbell bench press set 1 weight in kg", exact: true }).inputValue(), "57.5");

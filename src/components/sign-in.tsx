@@ -15,7 +15,7 @@ export function SignIn({ configured, oauthError }: { configured: boolean; oauthE
     setBusy(true); setError("");
     document.cookie = `socialgym_setup=${encodeURIComponent(JSON.stringify(profile))}; Path=/; Max-Age=600; SameSite=Lax${location.protocol === "https:" ? "; Secure" : ""}`;
     try {
-      const result = await authClient.signIn.social({ provider: "google", callbackURL: "/plan", errorCallbackURL: "/sign-in?error=oauth" });
+      const result = await authClient.signIn.social({ provider: "google", callbackURL: "/workout", errorCallbackURL: "/sign-in?error=oauth" });
       if (result.error) { setError("Could not sign in. Please try again."); setBusy(false); }
     } catch { setError("Could not connect. Please try again."); setBusy(false); }
   }

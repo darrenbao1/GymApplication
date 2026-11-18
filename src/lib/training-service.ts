@@ -1,10 +1,11 @@
 import { Prisma } from "@/generated/prisma/client";
 import { getDb } from "./db";
 import { EXERCISES } from "./exercises";
-import type { DraftExercise, LoggedWorkout, PlanDay, TrainingData, TrainingPlan, TrainingProfile, WorkoutDraft } from "./training-types";
+import type { CycleDay, DraftExercise, LoggedWorkout, PlanDay, TrainingCycle, TrainingData, TrainingPlan, TrainingProfile, WorkoutDraft } from "./training-types";
 import { TrainingError, nullableId, number, object, text, validateDraftRows, validatePlan, validateProfile, version } from "./training-validation";
 import { applyRestCommand, updateRestForDraft } from "./rest-service";
 import { finishTiming } from "./timer-validation";
+import { applyCycleCommand, ensureCycle, identifyDays, resolveCycleDay, validTimeZone } from "./cycle-service";
 
 export { TrainingError, validateProfile } from "./training-validation";
 type Store = Prisma.TransactionClient;
@@ -29,16 +30,18 @@ async function loadData(store: Store, userId: string): Promise<TrainingData> {
   const drafts = await store.workoutDraft.findUnique({where:{userId}});
   const logs = await store.loggedWorkout.findMany({where:{userId},orderBy:[{completedAt:"desc"},{id:"desc"}]});
   const rest = await store.restTimer.findFirst({where:{userId,cancelledAt:null,acknowledgedAt:null}});
+  const cycles = await store.trainingCycle.findMany({where:{plan:{userId}},orderBy:[{createdAt:"desc"},{number:"desc"}]});
   if (!user) throw new TrainingError("Account not found.", 404);
   const mapped: TrainingPlan[] = plans.map(p => ({id:p.id,name:p.name,days:p.days as unknown as PlanDay[],count:(p.days as unknown as PlanDay[]).length,version:p.version,createdAt:p.createdAt.toISOString(),archivedAt:p.archivedAt?.toISOString()??null}));
-  const draft: WorkoutDraft | null = drafts ? {id:drafts.id,planId:drafts.planId,planName:drafts.planName,dayLabel:drafts.dayLabel,dayIndex:drafts.dayIndex,dayType:drafts.dayType,exercises:drafts.exercises as unknown as DraftExercise[],version:drafts.version,startedAt:drafts.startedAt.toISOString()} : null;
+  const draft: WorkoutDraft | null = drafts ? {id:drafts.id,planId:drafts.planId,planName:drafts.planName,dayLabel:drafts.dayLabel,dayIndex:drafts.dayIndex,dayType:drafts.dayType,exercises:drafts.exercises as unknown as DraftExercise[],version:drafts.version,startedAt:drafts.startedAt.toISOString(),cycleId:drafts.cycleId,cycleDayId:drafts.cycleDayId} : null;
   return {
     serverNow:new Date().toISOString(),
     user, profile:settings?{unit:settings.unit as TrainingProfile["unit"],step:settings.step,goal:settings.goal as TrainingProfile["goal"]}:defaults,
     activePlan:mapped.find(p=>!p.archivedAt)??null, archivedPlans:mapped.filter(p=>p.archivedAt),
     exercises:[...EXERCISES,...custom.map(e=>({id:e.id,name:e.name,group:e.group,custom:true}))], draft,
+    cycles:cycles.map(c=>({...c,days:c.days as unknown as TrainingCycle["days"],createdAt:c.createdAt.toISOString(),closedAt:c.closedAt?.toISOString()??null})),
     restTimer:rest?{id:rest.id,exerciseKey:rest.exerciseKey,exerciseName:rest.exerciseName,setIndex:rest.setIndex,endsAt:rest.endsAt.toISOString(),deviceId:rest.deviceId,version:rest.version}:null,
-    workouts:logs.map(l=>({id:l.id,planId:l.planId,planName:l.planName,dayLabel:l.dayLabel,dayType:l.dayType,sourceDraftId:l.sourceDraftId,completedAt:l.completedAt.toISOString(),startedAt:l.startedAt?.toISOString()??null,durationSeconds:l.durationSeconds,exercises:l.exercises as unknown as LoggedWorkout["exercises"]})),
+    workouts:logs.map(l=>({id:l.id,planId:l.planId,planName:l.planName,dayLabel:l.dayLabel,dayType:l.dayType,sourceDraftId:l.sourceDraftId,completedAt:l.completedAt.toISOString(),startedAt:l.startedAt?.toISOString()??null,durationSeconds:l.durationSeconds,cycleId:l.cycleId,cycleDayId:l.cycleDayId,exercises:l.exercises as unknown as LoggedWorkout["exercises"]})),
   };
 }
 
@@ -62,6 +65,9 @@ async function canonicalDays(store: Store, userId: string, days: PlanDay[]) {
 async function mutate(store: Store, userId: string, input: unknown) {
   const v = object(input);
   const action = text(v.action,"Action",40);
+  if (["init-cycle","skip-cycle-day","next-cycle"].includes(action)) {
+    await applyCycleCommand(store,userId,v,action); return;
+  }
   if (["extend-rest","ack-rest","cancel-rest"].includes(action)) {
     await applyRestCommand(store,userId,v,action);
     return;
@@ -92,11 +98,24 @@ async function mutate(store: Store, userId: string, input: unknown) {
     }
     if (planId && planId!==active?.id) throw new TrainingError("Only the active plan can be edited.",409);
     if (await store.workoutDraft.findUnique({where:{userId}})) throw new TrainingError("Finish or discard your workout before changing plans.",409);
-    const days = await canonicalDays(store,userId,values.days);
-    if (planId) await store.trainingPlan.update({where:{id:planId},data:{name:values.name,days:json(days),version:{increment:1}}});
+    const previous=active?.days as unknown as PlanDay[]|undefined;
+    const days = identifyDays(await canonicalDays(store,userId,values.days),planId?previous:[]);
+    if (planId) {
+      const structural=previous?.length!==days.length || days.some((d,i)=>Boolean(d.exercises.length)!==Boolean(previous?.[i]?.exercises.length));
+      await store.trainingPlan.update({where:{id:planId},data:{name:values.name,days:json(days),version:{increment:1}}});
+      if (structural) await store.trainingCycle.updateMany({where:{planId,closedAt:null},data:{closedAt:new Date(),version:{increment:1}}});
+      // Preserve completed slots and history; only pending day names follow an edit.
+      else {
+        const current=await store.trainingCycle.findFirst({where:{planId,closedAt:null}});
+        if (current) await store.trainingCycle.update({where:{id:current.id},data:{days:json((current.days as unknown as CycleDay[]).map(s=>s.status==="pending"?{...s,type:days[s.dayIndex].type}:s)),version:{increment:1}}});
+      }
+      await ensureCycle(store,{id:planId,days},validTimeZone(v.timeZone));
+    }
     else {
       if (active) await store.trainingPlan.update({where:{id:active.id},data:{archivedAt:new Date(),version:{increment:1}}});
-      await store.trainingPlan.create({data:{userId,name:values.name,days:json(days)}});
+      if (active) await store.trainingCycle.updateMany({where:{planId:active.id,closedAt:null},data:{closedAt:new Date(),version:{increment:1}}});
+      const created=await store.trainingPlan.create({data:{userId,name:values.name,days:json(days)}});
+      await ensureCycle(store,created,validTimeZone(v.timeZone));
     }
     return;
   }
@@ -114,8 +133,13 @@ async function mutate(store: Store, userId: string, input: unknown) {
     }
     const day = days[index];
     if (!day.exercises.length) throw new TrainingError("This day has no exercises.");
+    const cycle=await ensureCycle(store,plan,validTimeZone(v.timeZone));
+    const expectedCycleId=text(v.cycleId,"Cycle",100), expectedCycleVersion=version(v.expectedCycleVersion);
+    if (expectedCycleId!==cycle.id || expectedCycleVersion!==cycle.version) throw new TrainingError("Your cycle changed. Reload and try again.",409);
+    const slot=(cycle.days as unknown as CycleDay[]).find(d=>d.dayIndex===index);
+    if (!slot || slot.status==="completed") throw new TrainingError("This workout is already complete in this cycle. Choose another or start the next cycle.",409);
     const exercises: DraftExercise[] = day.exercises.map(e=>({...e,sets:Array.from({length:e.sets},()=>({load:e.load,reps:e.reps,done:false}))}));
-    await store.workoutDraft.create({data:{userId,planId,planName:plan.name,dayIndex:index,dayLabel:days.length===7?weekdays[index]:`Day ${index+1}`,dayType:day.type,exercises:json(exercises)}});
+    await store.workoutDraft.create({data:{userId,planId,planName:plan.name,dayIndex:index,dayLabel:days.length===7?weekdays[index]:`Day ${index+1}`,dayType:day.type,exercises:json(exercises),cycleId:cycle.id,cycleDayId:slot.id}});
     return;
   }
   if (["save-draft","finish-workout","discard-draft"].includes(action)) {
@@ -140,7 +164,8 @@ async function mutate(store: Store, userId: string, input: unknown) {
       const completed = exercises.map(e=>({key:e.key,name:e.name,unit:e.unit,kind:e.kind,sets:e.sets.filter(s=>s.done).map(s=>({load:s.load,reps:s.reps}))})).filter(e=>e.sets.length);
       if (!completed.length) throw new TrainingError("Complete at least one set before saving.");
       const timing = finishTiming(draft.startedAt,v.finishedAt);
-      await store.loggedWorkout.create({data:{userId,planId:draft.planId,planName:draft.planName,dayLabel:draft.dayLabel,dayType:draft.dayType,sourceDraftId:draftId,exercises:json(completed),...timing}});
+      await store.loggedWorkout.create({data:{userId,planId:draft.planId,planName:draft.planName,dayLabel:draft.dayLabel,dayType:draft.dayType,sourceDraftId:draftId,exercises:json(completed),cycleId:draft.cycleId,cycleDayId:draft.cycleDayId,...timing}});
+      if (draft.cycleId && draft.cycleDayId) await resolveCycleDay(store,draft.cycleId,draft.cycleDayId,"completed");
       await store.workoutDraft.delete({where:{id:draftId}});
     }
     return;

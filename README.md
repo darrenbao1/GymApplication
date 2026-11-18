@@ -6,6 +6,7 @@ Next.js + TypeScript + Tailwind CSS, with Better Auth, Prisma 7 and PostgreSQL 1
 - [Function list](documentation/function-list.html)
 - [Application stack](documentation/applicationStack.html)
 - [Infrastructure](documentation/infrastructure.html)
+- [Deployment guide with copyable commands](documentation/deployment.html)
 - [Phase 1 design preview](documentation/phase1.html) — browser-only sample data, separate from the app
 
 ## Phase 1
@@ -139,9 +140,9 @@ After editing the Prisma schema, use `npm run db:migrate -- --name descriptive_n
 
 ## Timers, notifications and PWA
 
-Start workout starts an elapsed clock, including rest time. Finish records the duration in the workout summary and history. Older workouts keep an unknown duration. Checking a set starts that exercise's saved rest time; +30s extends it, Skip cancels it, and OK dismisses Rest done. Zero rest and the final set do not start another countdown.
+Start workout starts an elapsed clock, including rest time. Finish records the duration in the workout summary and history. Older workouts keep an unknown duration. Checking a set starts that exercise's saved rest time in a compact island below the top navigation. Tap it for +30s and Skip; OK dismisses Rest done. The collapsed island stays small while scrolling through sets. Zero rest and the final set do not start another countdown.
 
-Profile → Timers controls auto rest, a short in-app sound/vibration cue, screen wake lock and push notifications. Preferences are saved on the current device. A rest sends at most one push to the device that started it, when enabled. There are no reminder notifications.
+Profile → Timers controls auto rest, a short in-app sound/vibration cue, screen wake lock and push notifications. Test sound & vibration plays only inside the app; it does not send a push notification. Preferences are saved on the current device. A rest sends at most one push to the device that started it, when enabled. There are no reminder notifications.
 
 The hosting Compose file now runs **app + rest-worker + db**. Copy the updated Compose file when upgrading; WUD image updates do not add new services or environment settings. Both app and worker use the same GHCR image, and WUD watches both. PostgreSQL stores the deadline and delivery claim so page suspension and container restarts do not restart the timer or repeat a push.
 
@@ -183,3 +184,11 @@ Workflow: `.github/workflows/container.yml`.
 Publishing uses the exact tested image and also tags `sha-<full-commit>`. The built-in `GITHUB_TOKEN` has package write access only in the publishing job.
 
 WUD labels watch only the selected tag's digest. The WUD bundle is in `WUD/`; Cloudflare routing is configured on the hosting machine. Database-image auto-updates are disabled; schema rollback and data recovery need a release-specific backup plan.
+
+### Flexible workout cycles
+
+After sign-in, Workout suggests the next session. Weekly plans begin on today's weekday in the browser's time zone; other splits begin at Day 1. Missed sessions remain pending across Mondays. Change lets you train another day early, skip with an optional reason, or explicitly start the next cycle. Opening the app does not advance it. Only successful Finish creates a session.
+
+Cycle numbers track rounds through the split; Week tracks elapsed weeks on the plan. History counts sessions by their actual start date (or finish date for old logs), with 7/30/365-day and all-time filters. Skipped days and reasons appear separately. Changing the number of days or which slots are rest/training starts a new cycle and preserves the old snapshot; changing names, lifts or loads keeps it.
+
+The cycle migration is additive and runs at normal app startup. Existing logs remain unchanged; an existing plan gets its first cycle when opened after the update. No additional environment variables are needed.

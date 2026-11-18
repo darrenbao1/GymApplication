@@ -63,8 +63,8 @@
           <section class="lane"><h2>Pages</h2><p>What users see</p>
             <article class="node" id="home" style="--color:var(--page)"><strong>Home → Sign-in</strong><small>/ · /sign-in<br>src/components/sign-in.tsx</small></article>
             <article class="node" id="plan" style="--color:var(--page)"><strong>Plan</strong><small>/plan · /plan/new · /plan/edit<br>One active split; day/lift settings.</small></article>
-            <article class="node" id="workout" style="--color:var(--page)"><strong>Workout</strong><small>/workout<br>Weight · reps · checked sets.</small></article>
-            <article class="node" id="history" style="--color:var(--page)"><strong>History / Profile</strong><small>/history · /profile<br>Past plans, logs and defaults.</small></article>
+            <article class="node" id="workout" style="--color:var(--page)"><strong>Workout</strong><small>/workout<br>Next workout → Change / Skip<br>Cycle number · Weight · reps · checked sets.</small></article>
+            <article class="node" id="history" style="--color:var(--page)"><strong>History / Profile</strong><small>/history · /profile<br>Sessions: 7 / 30 / 365 days / all<br>Cycle history · skip reasons · defaults.</small></article>
           </section>
           <section class="lane"><h2>User actions</h2><p>What starts a request</p>
             <article class="node" id="login" style="--color:var(--action)"><strong>Continue with Google</strong><small>Google redirect → callback → session.</small></article>
@@ -80,13 +80,13 @@
           </section>
           <section class="lane"><h2>Server logic</h2><p>Prisma → PostgreSQL</p>
             <article class="node" id="auth" style="--color:var(--integration)"><strong>Better Auth + Prisma</strong><small>src/lib/auth.ts<br>Google identity + server sessions.</small></article>
-            <article class="node" id="service" style="--color:var(--integration)"><strong>Training service</strong><small>training-service.ts<br>Owner checks · user-row lock<br>Version checks · input validation.</small></article>
+            <article class="node" id="service" style="--color:var(--integration)"><strong>Training service</strong><small>training-service.ts<br>Owner checks · user-row lock<br>Version checks · input validation.<br>cycle-service.ts · training-cycles.ts<br>Saved timezone · carry-forward · early sessions.</small></article>
             <article class="node" id="pushworker" style="--color:var(--integration)"><strong>rest-worker → Web Push</strong><small>Persistent deadline · One send attempt<br>Device permission · VAPID runtime keys<br>Service worker checks before display.</small></article>
-            <article class="node" id="snapshot" style="--color:var(--integration)"><strong>Snapshot rules</strong><small>Draft keeps plan/lift details.<br>Finish is safe to retry.<br>Later plan edits do not rewrite logs.</small></article>
+            <article class="node" id="snapshot" style="--color:var(--integration)"><strong>Snapshot rules</strong><small>Cycles keep stable workout slots.<br>Draft keeps plan/lift details.<br>Finish is safe to retry.<br>Later plan edits do not rewrite logs.</small></article>
           </section>
           <section class="lane"><h2>Stored data</h2><p>Private to the signed-in user</p>
             <article class="node" id="authdata" style="--color:var(--data)"><strong>User / Session / Account</strong><small>Authentication records<br>Verification table included.</small></article>
-            <article class="node" id="plandata" style="--color:var(--data)"><strong>TrainingPlan</strong><small>JSON days + lift settings<br>Partial unique index: one active plan.</small></article>
+            <article class="node" id="plandata" style="--color:var(--data)"><strong>TrainingPlan → TrainingCycle</strong><small>JSON days + lift settings<br>Versioned cycle slots + skip reasons<br>One active plan · One open cycle per plan.</small></article>
             <article class="node" id="draftdata" style="--color:var(--data)"><strong>WorkoutDraft → LoggedWorkout</strong><small>Current draft + version<br>Completed sets + duration saved as snapshots.</small></article>
             <article class="node" id="timerdata" style="--color:var(--data)"><strong>RestTimer / PushDevice</strong><small>One rest deadline + initiator device<br>Cancellation and single delivery claim.</small></article>
             <article class="node" id="profiledata" style="--color:var(--data)"><strong>TrainingProfile / CustomExercise</strong><small>New-lift defaults<br>User's own exercise list.</small></article>

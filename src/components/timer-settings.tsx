@@ -83,12 +83,12 @@ export function TimerSettings() {
 
   async function sound(enabled: boolean) {
     setNotice("");
-    if (enabled && !await enableAudio()) { setNotice("Sound is blocked on this browser. Try Test alert again after interacting with the app."); return; }
+    if (enabled && !await enableAudio()) { setNotice("Sound is blocked on this browser. Try testing sound again after interacting with the app."); return; }
     setPreferences(previous => ({ ...previous, sound: enabled }));
     if (!enabled) stopAlert();
   }
 
-  const unavailable = support?.iosNeedsInstall ? "On iPhone or iPad: Share → Add to Home Screen, then open SocialGym from its icon." : !support?.notifications ? "Push notifications are unavailable in this browser. Use HTTPS or localhost." : !config?.available ? "Push needs server setup. The workout clock and rest countdown still work." : permission === "denied" ? "Notifications are blocked. Allow them in your browser or phone settings." : "One notification when rest ends. Sound and vibration follow your phone settings.";
+  const unavailable = support?.iosNeedsInstall ? "On iPhone or iPad: Share → Add to Home Screen, then open SocialGym from its icon." : !support?.notifications ? "Push notifications are unavailable in this browser. Use HTTPS or localhost." : !config?.available ? "Notifications are not set up on this server yet. Workout timers still work." : permission === "denied" ? "Notifications are blocked. Allow them in your browser or phone settings." : "One notification when rest ends. Sound and vibration follow your phone settings.";
   return <section className="setup-card mt-7" aria-labelledby="timer-settings-title">
     <h2 id="timer-settings-title">Timers</h2><p className="hint mt-2 mb-5">Saved on this device.</p>
     <div className="grid gap-4">
@@ -96,7 +96,7 @@ export function TimerSettings() {
       <label className="flex justify-between items-center gap-4"><span>Sound <small className="muted">· in app</small></span><input type="checkbox" checked={preferences.sound} disabled={pending} onChange={event => void sound(event.target.checked)} /></label>
       <label className="flex justify-between items-center gap-4"><span>Vibrate <small className="muted">· {support?.vibration ? "in app" : "unavailable"}</small></span><input type="checkbox" checked={preferences.vibrate && support?.vibration === true} disabled={!support?.vibration || pending} onChange={event => setPreferences(previous => ({ ...previous, vibrate: event.target.checked }))} /></label>
       <label className="flex justify-between items-center gap-4"><span>Keep screen on <small className="muted">· {support?.wakeLock ? "during workout" : "unavailable"}</small></span><input type="checkbox" checked={preferences.keepScreenOn && support?.wakeLock === true} disabled={!support?.wakeLock || pending} onChange={event => setPreferences(previous => ({ ...previous, keepScreenOn: event.target.checked }))} /></label>
-      <button className="btn" disabled={pending} onClick={async () => { setNotice(""); if (preferences.sound && !await enableAudio()) { setNotice("Sound is blocked on this browser."); return; } await playAlert(); setNotice(!preferences.sound && (!preferences.vibrate || !support?.vibration) ? "Choose sound or vibration to test an alert." : "Test alert played. Device settings may mute sound or vibration."); }}>Test alert</button>
+      <button className="btn" disabled={pending} onClick={async () => { setNotice(""); if (preferences.sound && !await enableAudio()) { setNotice("Sound is blocked on this browser."); return; } await playAlert(); setNotice(!preferences.sound && (!preferences.vibrate || !support?.vibration) ? "Choose sound or vibration to test an alert." : "In-app alert tested. This does not send a push notification. Device settings may mute it."); }}>Test sound &amp; vibration</button>
     </div>
     <div className="divider" /><h3>Push notifications</h3><p className="hint mt-2 mb-4">{unavailable}</p>
     <button className="btn full" disabled={pending || (!pushEnabled && (!support?.notifications || support.iosNeedsInstall || !config?.available || !deviceId || permission === "denied"))} onClick={() => void togglePush()}>{pushEnabled ? "Disable notifications" : "Enable notifications"}</button>

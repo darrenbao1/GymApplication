@@ -68,7 +68,7 @@
         <div class="example">Sign-in UI and Better Auth callbacks are wired. Missing credentials disable login. A <strong>real Google-account check is still required</strong>.</div>
       </article>
       <article style="--color:var(--purple)">
-        <div class="card-head"><span class="id">F02 · PLAN</span><span class="badge">Planned</span></div>
+        <div class="card-head"><span class="id">F02 · PLAN</span><span class="badge">Implemented locally</span></div>
         <h2>Create a plan with a duration in days</h2>
         <ul class="tasks">
           <li>Start plan creation by choosing the number of days.</li>
@@ -80,7 +80,7 @@
         <div class="example"><strong>7 days:</strong> Monday → Sunday<br><strong>10 days:</strong> Day 1 → Day 10</div>
       </article>
       <article style="--color:var(--blue)">
-        <div class="card-head"><span class="id">F03 · SCHEDULE DAY</span><span class="badge">Planned</span></div>
+        <div class="card-head"><span class="id">F03 · SCHEDULE DAY</span><span class="badge">Implemented locally</span></div>
         <h2>Choose or customize the day type</h2>
         <ul class="tasks">
           <li>Keep the schedule label separate from the day type: for example, Monday / Upper.</li>
@@ -93,7 +93,7 @@
         <div class="example"><strong>Custom example:</strong> Monday / Squat technique</div>
       </article>
       <article style="--color:var(--teal)">
-        <div class="card-head"><span class="id">F04 · EXERCISES</span><span class="badge">Planned</span></div>
+        <div class="card-head"><span class="id">F04 · EXERCISES</span><span class="badge">Implemented locally</span></div>
         <h2>Find or create lifts for a day</h2>
         <ul class="tasks">
           <li>Provide a curated exercise catalogue.</li>
@@ -185,10 +185,10 @@
       <h2>Check a set → start its rest timer</h2>
       <ul class="tasks">
         <li>On a newly completed set, start the exercise's rest time from the saved workout snapshot. Zero means no rest timer.</li>
-        <li>Use one countdown, above the workout controls: exercise name, set number, remaining time, +30s and Skip.</li>
+        <li>Use one compact rest island below the top navigation, visible across the app. Tap to show the exercise/set, +30s and Skip; keep it collapsed while viewing sets.</li>
         <li>Completing another set replaces the previous rest timer. Unchecking the set that started the timer cancels it.</li>
         <li>Use an end timestamp, not tick counts, so reopening the app shows the right remaining time.</li>
-        <li>At zero, show Rest done and an OK button; never auto-complete the next set. If push is enabled, send one rest-complete notification, with no reminders.</li>
+        <li>At zero, show Rest done and an inline OK button; never auto-complete the next set. If push is enabled, send one rest-complete notification, with no reminders.</li>
         <li>Do not start rest after the workout's final set. Finish, discard or disabling auto rest clears the timer and any alert.</li>
       </ul>
       <div class="example">Assisted pull-up · Set 2 → Rest 2:00 → Rest done → OK. The set list stays usable while resting.</div>
@@ -199,7 +199,7 @@
       <ul class="tasks">
         <li>Add a Timers section in Profile/settings: Auto rest, Push notifications, Sound, Vibrate and Keep screen on. No repeat/reminder setting.</li>
         <li>Proposed defaults: Auto rest on; Push notifications off until explicitly enabled and permission granted; Sound off; Vibrate on where supported; Keep screen on off.</li>
-        <li>Provide Test alert. Enable audio from a user tap and show when the browser blocks playback.</li>
+        <li>Provide Test sound &amp; vibration for the in-app cue only; clearly distinguish it from a push notification. Enable audio from a user tap and show when playback is blocked.</li>
         <li>While the app is active, show Rest done and one enabled sound/vibration cue. Avoid duplicate alerts if the same timer also arrives through push. Nothing repeats.</li>
         <li>Feature-detect vibration and screen wake lock; show Unavailable instead of an ineffective toggle. Respect device sound/Focus settings.</li>
         <li>Alert preferences apply to this device; unsupported devices still show the visual Rest done state. Test on physical Android and iPhone devices.</li>
@@ -231,6 +231,57 @@
       </ul>
       <div class="example">Hosting: app + rest-worker + Postgres. Copy the updated Compose file and add stable VAPID keys to enable push; image updates alone do not create the new worker service.</div>
     </article>
+    <article style="--color:var(--green);margin-top:18px">
+      <div class="card-head"><span class="id">F15 · NEXT WORKOUT</span><span class="badge">Implemented · Flexible cycles</span></div>
+      <h2>Open the app → one suggested workout</h2>
+      <ul class="tasks">
+        <li>After account and plan setup, open a Today / Next workout view with one large Start workout button. Keep browsing/editing the plan separate.</li>
+        <li>An unfinished workout takes priority. Resume it; if it is from an earlier day, clearly show when it started and offer discard before choosing another.</li>
+        <li>For a new weekly plan, select the current weekday in the user's time zone. Do not queue sessions from before the plan was activated.</li>
+        <li>When a weekly plan is on track, show today's scheduled workout. A scheduled rest day shows Rest today and the next workout, with an optional Train anyway action.</li>
+        <li>Agreed: missed training sessions carry forward rather than being skipped. Suggest the next unfinished training slot, one session at a time, with the label Continue your split.</li>
+        <li>During catch-up, preserve workout order rather than forcing the current weekday. Scheduled rest slots are not missed workouts; do not invent completed sessions.</li>
+        <li>For a non-weekly cycle, select the training slot after the last finished slot, wrap to the beginning and skip empty/rest slots. Days away do not advance the cycle.</li>
+        <li>Advance only when Finish workout succeeds. Opening, starting or discarding a workout does not advance the cycle.</li>
+        <li>Use only the active plan's history/position. Store versioned cycle snapshots with stable slot identifiers; drafts and completed logs reference their cycle slot.</li>
+        <li>Keep a short reason visible: Today, Continue your split, or Next in your cycle. If today's weekly workout is already complete, show Done today; Change still allows another workout. Non-weekly cycles suggest the next workout immediately.</li>
+      </ul>
+      <div class="example"><strong>Weekly:</strong> Monday Push done → Tuesday Pull missed → open Wednesday: suggest Pull, then Legs on the next visit.<br><strong>Cycle:</strong> Day 2 Pull done → away for five days → suggest Day 3 Legs.<br>Recommendation: suggestions never auto-start a workout; the user taps Start.</div>
+    </article>
+    <article style="--color:var(--purple);margin-top:18px">
+      <div class="card-head"><span class="id">F16 · CHANGE NEXT WORKOUT</span><span class="badge">Implemented · Change / skip</span></div>
+      <h2>Correct the suggestion without losing history</h2>
+      <ul class="tasks">
+        <li>Put a small Change action beside the suggested workout. Open a sheet listing the plan's training days with Last done hints.</li>
+        <li>Choose any training day and Start it early. Other pending workouts remain available; completing a future day does not skip earlier days.</li>
+        <li>Use Next cycle to close pending workouts as skipped and start fresh; completed sessions stay saved.</li>
+        <li>Changing the next position never deletes logs or marks skipped sessions complete. Prevent changing the position underneath an open draft.</li>
+        <li>Rest days remain guidance. Skip this workout accepts an optional reason (up to 200 characters); no session is created for a skip.</li>
+      </ul>
+      <div class="example">Workout card: <strong>Continue your split · Pull</strong> → Start workout. Small secondary actions: Change · View plan.</div>
+    </article>
+    <article style="--color:var(--blue);margin-top:18px">
+      <div class="card-head"><span class="id">F17 · READABLE TYPE</span><span class="badge">Implemented · Production build verified</span></div>
+      <h2>Self-host Inter</h2>
+      <ul class="tasks">
+        <li>Load the actual Inter Variable font for app text, buttons and inputs instead of relying on a system fallback.</li>
+        <li>Serve fonts with the application; no browser request to Google Fonts is needed.</li>
+        <li>Keep tabular/monospace styling for weights and timer numbers.</li>
+      </ul>
+    </article>
+    <article style="--color:var(--green);margin-top:18px">
+      <div class="card-head"><span class="id">F18 · CYCLES &amp; SESSION TOTALS</span><span class="badge">Implemented</span></div>
+      <h2>Your plan, at your pace</h2>
+      <ul class="tasks">
+        <li>Show Cycle number separately from calendar weeks on the active plan.</li>
+        <li>History: completed session count with Last 7 days / Last 30 days / Last 365 days / All time.</li>
+        <li>Count actual training dates in the saved time zone, including today. Skips never increase the session count.</li>
+        <li>Keep closed cycles and skip reasons in history. Opening the app does not advance a cycle.</li>
+        <li>Day-count or rest/training-slot changes close the old cycle and start a new one; renaming a day or changing loads keeps the cycle.</li>
+        <li>Old logs stay unchanged. Existing plans initialize a cycle on their first visit after this update.</li>
+      </ul>
+      <div class="example">Thursday rest → Friday legs missed → Saturday suggests legs.<br>Skip legs: Sick → Saturday upper is next.<br>Do upper early → legs stays available until completed or skipped.<br>Unfinished workouts carry across Monday. Next cycle starts fresh explicitly.</div>
+    </article>
     <section class="questions" aria-labelledby="open-questions">
       <h2 id="open-questions">Decisions to return to</h2>
       <ul>
@@ -244,6 +295,6 @@
       </ul>
     </section>
   </main>
-  <footer>Feature record · F10–F14 are implemented locally. API, worker and browser checks passed. Real notification delivery still needs VAPID setup, permission and physical-phone verification.<br>Keep function IDs stable. Mark a function complete only after its agreed behaviour is implemented and verified. Add new ideas here as the backlog grows.</footer>
+  <footer>Feature record · F10–F18 are implemented locally. Cycle, API, worker and browser verification is recorded in the implementation plan. Real notification delivery still needs VAPID setup, permission and physical-phone verification.<br>Keep function IDs stable. Mark a function complete only after its agreed behaviour is implemented and verified. Add new ideas here as the backlog grows.</footer>
 </body>
 </html>

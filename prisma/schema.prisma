@@ -107,6 +107,7 @@ model TrainingPlan {
   archivedAt DateTime?
   drafts WorkoutDraft[]
   workouts LoggedWorkout[]
+  cycles TrainingCycle[]
 
   @@index([userId, archivedAt])
   // The migration adds a partial unique index on userId WHERE archivedAt IS NULL.
@@ -127,6 +128,9 @@ model WorkoutDraft {
   startedAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   restTimers RestTimer[]
+  cycleId String?
+  cycle TrainingCycle? @relation(fields: [cycleId], references: [id], onDelete: Restrict)
+  cycleDayId String?
 }
 
 model LoggedWorkout {
@@ -143,8 +147,29 @@ model LoggedWorkout {
   completedAt DateTime @default(now())
   startedAt DateTime?
   durationSeconds Int?
+  cycleId String?
+  cycle TrainingCycle? @relation(fields: [cycleId], references: [id], onDelete: Restrict)
+  cycleDayId String?
 
   @@index([userId, completedAt])
+}
+
+model TrainingCycle {
+  id String @id @default(cuid())
+  planId String
+  plan TrainingPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  number Int
+  version Int @default(1)
+  timeZone String
+  startDate String
+  days Json
+  createdAt DateTime @default(now())
+  closedAt DateTime?
+  drafts WorkoutDraft[]
+  workouts LoggedWorkout[]
+
+  @@unique([planId, number])
+  @@index([planId, closedAt])
 }
 
 model PushDevice {

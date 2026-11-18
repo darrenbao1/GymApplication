@@ -6,18 +6,23 @@ import { Icon } from "./icon";
 import { Modal } from "./modal";
 import { dayLabel, formatLoad, lastSet, nextLoad, stepLoad } from "@/lib/training-utils";
 import type { PlanExercise } from "@/lib/training-types";
+import { localDate, suggestWorkout } from "@/lib/training-cycles";
 
 export function PlanView() {
   const { data, busy, mutate, navigate } = useTraining();
-  const [selected, setSelected] = useState(0);
+  const [selected, setSelected] = useState<number|null>(null);
   const [menu, setMenu] = useState(false);
   const plan = data.activePlan;
   if (!plan) return <section className="page-narrow"><div className="page-head"><h1>My plan</h1></div><div className="empty"><div className="round-icon"><Icon name="plan" /></div><h2>No plan yet</h2><p>Choose your days and add your lifts.</p><button className="btn primary" onClick={() => void navigate("/plan/new")}><Icon name="plus" />Create plan</button></div></section>;
-  const index = Math.min(selected, plan.days.length - 1);
+  const cycle=data.cycles.find(c=>c.planId===plan.id&&!c.closedAt);
+  const suggested=cycle?suggestWorkout(cycle.days,plan.count===7,localDate(new Date(data.serverNow),cycle.timeZone)).dayIndex:0;
+  const index = Math.min(selected??data.draft?.dayIndex??suggested??0, plan.days.length - 1);
   const day = plan.days[index];
+  const completed=cycle?.days.some(d=>d.dayIndex===index&&d.status==="completed");
   async function start() {
     if (data.draft) { await navigate("/workout"); return; }
-    try { await mutate({ action: "start-workout", planId: plan!.id, expectedVersion: plan!.version, dayIndex: index }); await navigate("/workout"); } catch { /* Shared error banner. */ }
+    if (!cycle) return;
+    try { await mutate({ action: "start-workout", planId: plan!.id, expectedVersion: plan!.version, dayIndex: index, cycleId:cycle.id, expectedCycleVersion:cycle.version }); await navigate("/workout"); } catch { /* Shared error banner. */ }
   }
   async function adjust(liftIndex: number, direction: 1 | -1) {
     const days = structuredClone(plan!.days);
@@ -34,7 +39,7 @@ export function PlanView() {
     {day.exercises.length ? <div className="plan-cards">{day.exercises.map((e, i) => <LiftCard key={e.key} exercise={e} index={i} last={lastSet(data.workouts, e.name, e.unit)} onEdit={edit} disabled={busy || Boolean(data.draft)} onAdjust={direction => void adjust(i, direction)} />)}</div> : <div className="empty"><div className="round-icon"><Icon name="rest" /></div><h2>Rest day</h2></div>}
     <button className="plan-add" onClick={edit}><Icon name="plus" />Add exercise</button>
     <button className="past-row" onClick={() => void navigate("/history?view=plans")}><Icon name="folder" /><span><strong>Past plans</strong><small>{data.archivedPlans.length} saved</small></span><Icon name="arrow" /></button>
-    <div className="plan-actions"><button className="btn primary grow" disabled={busy || (!day.exercises.length && !data.draft)} onClick={() => void start()}><Icon name="train" />{data.draft ? "Resume workout" : "Start workout"}</button><button className="icon-btn" aria-label="New plan" onClick={() => void navigate("/plan/new")}><Icon name="plus" /></button></div><p className="hint text-center mt-3">New plan? The current one moves to history.</p>
+    <div className="plan-actions"><button className="btn primary grow" disabled={busy || (!data.draft && (!day.exercises.length || !cycle || completed))} onClick={() => void start()}><Icon name="train" />{data.draft ? "Resume workout" : completed ? "Done this cycle" : "Start workout"}</button><button className="icon-btn" aria-label="New plan" onClick={() => void navigate("/plan/new")}><Icon name="plus" /></button></div><p className="hint text-center mt-3">New plan? The current one moves to history.</p>
     {menu && <Modal title="Plan options" onClose={() => setMenu(false)}><div className="grid gap-3"><button className="btn" onClick={edit}><Icon name="edit" />Edit plan</button><button className="btn" onClick={() => void navigate("/plan/new")}><Icon name="plus" />New plan</button><button className="btn" onClick={() => void navigate("/history?view=plans")}><Icon name="folder" />Past plans</button></div></Modal>}
   </section>;
 }

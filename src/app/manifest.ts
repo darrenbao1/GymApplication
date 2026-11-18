@@ -6,7 +6,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "SocialGym",
     short_name: "SocialGym",
     description: "Track your lifts, workouts and rest time.",
-    start_url: "/plan",
+    start_url: "/workout",
     scope: "/",
     display: "standalone",
     background_color: "#faf8f7",

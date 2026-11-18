@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { PwaSetup } from "@/components/pwa-setup";
 import { TimerPreferencesProvider } from "@/components/timer-preferences";
+import "@fontsource-variable/inter/wght.css";
 import "./globals.css";
 
 export const metadata: Metadata = {

@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { TrainingCommand, TrainingData } from "@/lib/training-types";
 
@@ -12,6 +12,7 @@ interface Context {
   registerFlush: (flush: (() => Promise<void>) | null) => void;
   refreshRestTimer: () => Promise<void>;
   serverOffset: number;
+  flushDraft: () => Promise<void>;
 }
 const TrainingContext = createContext<Context | null>(null);
 
@@ -24,11 +25,12 @@ export function TrainingProvider({ initial, children }: { initial: TrainingData;
   const flushRef = useRef<(() => Promise<void>) | null>(null);
   const epoch = useRef(0);
   const registerFlush = useCallback((flush: (() => Promise<void>) | null) => { flushRef.current = flush; }, []);
+  const flushDraft = useCallback(async () => { await flushRef.current?.(); }, []);
   const mutate = useCallback(async (command: TrainingCommand) => {
     epoch.current++;
     setPending(n => n + 1); setError("");
     try {
-      const response = await fetch("/api/training", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(command) });
+      const response = await fetch("/api/training", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone,...command}) });
       const result = await response.json();
       if (!response.ok) {
         if (response.status === 401) router.push("/sign-in");
@@ -46,15 +48,25 @@ export function TrainingProvider({ initial, children }: { initial: TrainingData;
       const result: TrainingData = await response.json();
       if (epoch.current === started) {
         setServerOffset(Date.parse(result.serverNow) - Date.now());
-        setData(current => ({ ...current, restTimer: result.restTimer }));
+        setData(result);
       }
     } catch { /* Reopening offline must not erase an existing countdown. */ }
   }, []);
+  useEffect(() => {
+    const interval=window.setInterval(()=>{if (!document.hidden && !data.draft) void refreshRestTimer();},60_000);
+    return ()=>clearInterval(interval);
+  }, [data.draft,refreshRestTimer]);
+  const initializing = useRef(false);
+  useEffect(() => {
+    if (!data.activePlan || data.cycles.some(c=>c.planId===data.activePlan!.id&&!c.closedAt) || initializing.current) return;
+    initializing.current=true;
+    void mutate({action:"init-cycle",planId:data.activePlan.id,timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone}).catch(()=>{}).finally(()=>{initializing.current=false;});
+  }, [data.activePlan,data.cycles,mutate]);
   const navigate = useCallback(async (path: string) => {
     try { await flushRef.current?.(); router.push(path); }
     catch { /* Keep the current page and unsaved sets visible. */ }
   }, [router]);
-  return <TrainingContext.Provider value={{ data, busy: pending > 0, error, setError, mutate, navigate, registerFlush, refreshRestTimer, serverOffset }}>{children}</TrainingContext.Provider>;
+  return <TrainingContext.Provider value={{ data, busy: pending > 0, error, setError, mutate, navigate, registerFlush, refreshRestTimer, serverOffset, flushDraft }}>{children}</TrainingContext.Provider>;
 }
 
 export function useTraining() {

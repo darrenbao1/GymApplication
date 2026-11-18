@@ -8,7 +8,15 @@ test("training service: real PostgreSQL ownership, snapshots, concurrency and id
   // Only the explicitly supplied test connection is used, never the normal app database.
   process.env.DATABASE_URL = database;
   const { getDb } = await import("../src/lib/db");
-  const { applyTrainingCommand, getTrainingData, TrainingError } = await import("../src/lib/training-service");
+  const { applyTrainingCommand:applyCommand, getTrainingData, TrainingError } = await import("../src/lib/training-service");
+  const applyTrainingCommand=async(userId:string,input:Record<string,unknown>)=>{
+    if (input.action==="start-workout") {
+      const state=await getTrainingData(userId);
+      const cycle=state.cycles.find(c=>c.planId===input.planId&&!c.closedAt);
+      input={...input,cycleId:cycle?.id,expectedCycleVersion:cycle?.version};
+    }
+    return applyCommand(userId,input);
+  };
   const db = getDb(), a = randomUUID(), b = randomUUID();
   const lift = {key:"bench-row",exerciseId:"bench",name:"Spoofed title",group:"Spoofed",unit:"kg" as const,step:2.5,sets:3,reps:8,load:55,kind:"resistance" as const,rest:120};
   const days:PlanDay[] = [{type:"Upper",exercises:[lift]},...Array.from({length:6},()=>({type:"Rest",exercises:[]}))];
