@@ -106,10 +106,10 @@
         <div class="example">A small built-in list is available. A larger external catalogue can be selected later; custom lifts remain private to their owner.</div>
       </article>
       <article style="--color:var(--yellow)">
-        <div class="card-head"><span class="id">F05 · LIFT SETTINGS</span><span class="badge">Planned</span></div>
+        <div class="card-head"><span class="id">F05 · LIFT SETTINGS</span><span class="badge">Implemented locally</span></div>
         <h2>Configure units and the adjustment step</h2>
         <ul class="tasks">
-          <li>Allow each lift to use a selected unit, initially kg or lb.</li>
+          <li>Choose kg or lb; assisted lifts can also use whole-number levels.</li>
           <li>Store the unit separately from the numeric load.</li>
           <li>Configure a positive increment / decrement step for the lift.</li>
           <li>Support decimal steps, such as 1.25 kg or 2.5 kg.</li>
@@ -118,16 +118,16 @@
         <div class="example"><strong>Example:</strong> 60 kg, step 2.5 kg → next step 62.5 kg.<br>Profile defaults apply to new lifts. Each plan lift stores its own values. Existing loads are not converted when the unit changes.</div>
       </article>
       <article style="--color:var(--orange)">
-        <div class="card-head"><span class="id">F06 · SUPPORTED EXERCISES</span><span class="badge question">Controls coded · Meaning to confirm</span></div>
+        <div class="card-head"><span class="id">F06 · SUPPORTED EXERCISES</span><span class="badge question">Implemented locally</span></div>
         <h2>Handle exercises with reversed progression</h2>
-        <h3>Provisional interpretation: assisted exercises</h3>
+        <h3>Assisted exercises: weight or levels</h3>
         <ul class="tasks">
-          <li>If this means assisted lifts, distinguish assistance load from resistance load.</li>
+          <li>Keep assistance separate from resistance. Higher band levels mean more help.</li>
           <li>Treat less assistance as progression, rather than more assistance.</li>
           <li>Use the lift’s configured unit and step for assistance adjustments.</li>
-          <li>Show an assisted-load label and the lower next step; use − / + to adjust manually.</li>
+          <li>Choose Level for bands: whole-number steps (default 1), with 0 meaning no help. Use − / + to adjust manually.</li>
         </ul>
-        <div class="example"><strong>Possible example:</strong> assisted pull-up, 30 kg assistance → 27.5 kg assistance means progression.<br>Assisted controls are coded. This interpretation of “supported” is <strong>still to confirm</strong>.</div>
+        <div class="example"><strong>Examples:</strong> 30 kg → 27.5 kg assistance, or Level 4 → Level 3: both mean less help.<br>Changing between weight and levels resets the starting value to 0. Old workout values stay unchanged.</div>
       </article>
       <article class="wide" style="--color:var(--green)">
         <div class="card-head"><span class="id">F07 · PERSISTENCE &amp; OWNERSHIP</span><span class="badge">Implemented locally</span></div>
@@ -171,11 +171,11 @@
     <section class="questions" aria-labelledby="open-questions">
       <h2 id="open-questions">Decisions to return to</h2>
       <ul>
-        <li>Does “supported exercises” mean assisted lifts, such as assisted pull-ups?</li>
+        <li>Band colors vary by brand. Users choose their own level order; color mapping is not included yet.</li>
         <li>Should exercise-level defaults be added later? Phase 1 uses profile defaults plus per-plan lift settings.</li>
         <li>Is the step only for manual load adjustment, or should the app also suggest progression between workouts?</li>
         <li>How should bodyweight-only exercises be represented? Rest days and per-lift sets/reps are implemented.</li>
-        <li>Which additional units should be supported, and should kg ↔ lb switching convert existing loads?</li>
+        <li>Should kg ↔ lb switching convert existing loads? Currently it does not.</li>
         <li>Should a 7-day plan always begin on Monday, or allow a different starting weekday?</li>
         <li>Should Google registration be open to everyone or limited to approved people initially?</li>
       </ul>

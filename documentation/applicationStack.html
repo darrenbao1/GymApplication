@@ -26,7 +26,7 @@
 <div class="box" style="--color:var(--action)"><span class="kind">Plan</span><strong>TrainingPlan.days</strong><small>JSON day types and lift settings.<br>One active plan; old plans are read-only.</small></div>
 <div class="box" style="--color:var(--integration)"><span class="kind">Current workout</span><strong>WorkoutDraft</strong><small>Server-saved snapshot + version.<br>One open draft per user.</small></div>
 <div class="box" style="--color:var(--data)"><span class="kind">Completed work</span><strong>LoggedWorkout</strong><small>Only checked sets.<br>Later plan edits do not rewrite records.</small></div>
-</div><p>TrainingProfile stores new-lift defaults. CustomExercise stores the user's private lifts. Units do not auto-convert; assisted progression stays manual.</p></section>
+</div><p>TrainingProfile stores new-lift defaults. CustomExercise stores the user's private lifts. Units do not auto-convert; assisted lifts support kg, lb or whole-number band levels. Lower levels mean less help. These values live in existing plan/draft/log JSON; no schema migration is needed.</p></section>
 <section><h2>Stack record</h2><div class="table-scroll"><table><thead><tr><th>Tool</th><th>Version / release line</th><th>Responsibility</th><th>Project location</th></tr></thead><tbody>
 <tr><td>Next.js</td><td>16.4.6</td><td>Full-stack application; Docker standalone build</td><td><code>src/app/</code>, <code>next.config.ts</code></td></tr>
 <tr><td>React</td><td>19.3.1</td><td>UI components</td><td><code>src/components/</code></td></tr>

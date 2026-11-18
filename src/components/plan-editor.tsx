@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import type { PlanDay, PlanExercise } from "@/lib/training-types";
+import type { PlanDay, PlanExercise, Unit } from "@/lib/training-types";
 import { dayLabel } from "@/lib/training-utils";
 import { useTraining } from "./training-provider";
 import { Icon } from "./icon";
@@ -74,6 +74,21 @@ export function PlanEditor({ mode, initialDay = 0 }: { mode: "new" | "edit"; ini
 
 function LiftSettings({ exercise, onClose, onSave }: { exercise: PlanExercise; onClose: () => void; onSave: (value: PlanExercise) => void }) {
   const [value, setValue] = useState(exercise);
+  const levels = value.unit === "level";
   const number = (key: "step" | "sets" | "reps" | "load" | "rest", label: string, min: number, max: number, step: number) => <div className="field"><label htmlFor={`lift-${key}`}>{label}</label><input id={`lift-${key}`} type="number" min={min} max={max} step={step} value={value[key]} required onChange={e => setValue({ ...value, [key]: e.target.value === "" ? ("" as unknown as number) : Number(e.target.value) })} /></div>;
-  return <Modal title={exercise.name} onClose={onClose} footer={<><button className="btn" onClick={onClose}>Cancel</button><button className="btn primary" type="submit" form="lift-settings">Save</button></>}><form id="lift-settings" onSubmit={e => { e.preventDefault(); onSave(value); }} className="grid gap-4"><div className="grid grid-cols-2 gap-3"><div className="field"><label htmlFor="lift-unit">Unit</label><select id="lift-unit" value={value.unit} onChange={e => setValue({ ...value, unit: e.target.value as "kg" | "lb" })}><option>kg</option><option>lb</option></select></div>{number("step", "Weight step", .01, 1000, .01)}</div><div className="grid grid-cols-2 gap-3">{number("sets", "Sets", 1, 20, 1)}{number("reps", "Reps", 1, 999, 1)}</div><div className="grid grid-cols-2 gap-3">{number("load", "Start weight", 0, 100000, .01)}{number("rest", "Rest, seconds", 0, 3600, 1)}</div><div className="field"><label htmlFor="lift-kind">Weight type</label><select id="lift-kind" value={value.kind} onChange={e => setValue({ ...value, kind: e.target.value as "resistance" | "assistance" })}><option value="resistance">Resistance</option><option value="assistance">Assisted</option></select></div><p className="hint">Assisted: less weight means less help. Unit changes do not convert values.</p></form></Modal>;
+  return <Modal title={exercise.name} onClose={onClose} footer={<><button className="btn" onClick={onClose}>Cancel</button><button className="btn primary" type="submit" form="lift-settings">Save</button></>}>
+    <form id="lift-settings" onSubmit={e => { e.preventDefault(); onSave(value); }} className="grid gap-4">
+      <div className="grid grid-cols-2 gap-3"><div className="field"><label htmlFor="lift-unit">Unit</label><select id="lift-unit" value={value.unit} onChange={e => {
+        const unit = e.target.value as Unit;
+        setValue({ ...value, unit, ...(unit === "level" ? { step: 1, load: 0 } : levels ? { load: 0 } : {}) });
+      }}><option>kg</option><option>lb</option>{value.kind === "assistance" && <option value="level">Level</option>}</select></div>{number("step", levels ? "Level step" : "Weight step", levels ? 1 : .01, 1000, levels ? 1 : .01)}</div>
+      <div className="grid grid-cols-2 gap-3">{number("sets", "Sets", 1, 20, 1)}{number("reps", "Reps", 1, 999, 1)}</div>
+      <div className="grid grid-cols-2 gap-3">{number("load", levels ? "Start level" : "Start weight", 0, 100000, levels ? 1 : .01)}{number("rest", "Rest, seconds", 0, 3600, 1)}</div>
+      <div className="field"><label htmlFor="lift-kind">Weight type</label><select id="lift-kind" value={value.kind} onChange={e => {
+        const kind = e.target.value as "resistance" | "assistance";
+        setValue({ ...value, kind, ...(kind === "resistance" && levels ? { unit: "kg", load: 0 } : {}) });
+      }}><option value="resistance">Resistance</option><option value="assistance">Assisted</option></select></div>
+      <p className="hint">{levels ? "Higher levels = more help. Level 0 = no help." : "Assisted: less weight means less help. Weight units do not convert values."}{value.kind === "assistance" && " Switching between weight and levels resets the start to 0."}</p>
+    </form>
+  </Modal>;
 }

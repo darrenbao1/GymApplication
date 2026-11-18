@@ -26,3 +26,20 @@ test("draft rows reject invalid reps, extra/missing keys and unbounded set lists
   assert.throws(() => validateDraftRows([{key:"row-1",sets:[{load:0,reps:0,done:true}]}], ["row-1"]));
   assert.throws(() => validateDraftRows([{key:"row-1",sets:Array.from({length:31},()=>({load:0,reps:1,done:false}))}], ["row-1"]));
 });
+
+test("assisted plans accept whole-number levels without changing weight units", () => {
+  const plan = (patch: Record<string, unknown>) => ({name:"Bands",days:[{type:"Pull",exercises:[{...exercise,kind:"assistance",unit:"level",step:1,load:4,...patch}]}]});
+  const lift = validatePlan(plan({})).days[0].exercises[0];
+  assert.equal(lift.unit, "level");
+  assert.equal(lift.step, 1);
+  assert.equal(validatePlan(plan({load:0})).days[0].exercises[0].load, 0);
+  for (const patch of [{step:0.5},{load:1.5},{kind:"resistance"}]) assert.throws(() => validatePlan(plan(patch)));
+  assert.throws(() => validateProfile({unit:"level",step:1,goal:"strength"}));
+});
+
+test("level drafts reject fractional assistance but keep decimal weight loads", () => {
+  const rows = (load: number) => [{key:"band",sets:[{load,reps:8,done:true}]}];
+  assert.deepEqual(validateDraftRows(rows(3), ["band"], ["band"]), rows(3));
+  assert.throws(() => validateDraftRows(rows(2.5), ["band"], ["band"]));
+  assert.deepEqual(validateDraftRows(rows(2.5), ["band"]), rows(2.5));
+});

@@ -15,6 +15,7 @@ Next.js + TypeScript + Tailwind CSS, with Better Auth, Prisma 7 and PostgreSQL 1
 - Plans with 1–31 days. Seven days use weekdays; other lengths use Day 1, Day 2…
 - Suggested/custom day names, a small lift list, and private custom exercises.
 - Per-lift units, steps, sets, reps, starting load, rest and assisted-load mode.
+- Assisted lifts can use band levels: step 1 by default; lower means less help; level 0 means no help. Switching between weight and levels resets the starting value to 0, and history keeps its original unit.
 - Server-saved workout drafts; checked sets become completed workout logs.
 - Past plans are read-only. Old workouts keep the names, units and loads used at the time.
 - Server ownership checks, stale-write rejection and a database rule for one active plan.

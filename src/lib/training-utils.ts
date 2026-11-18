@@ -15,9 +15,13 @@ export function nextLoad(exercise: Pick<PlanExercise, "load" | "step" | "kind">)
 export function lastSet(workouts: LoggedWorkout[], name: string, unit: string) {
   for (const workout of workouts) {
     const exercise = workout.exercises.find(e => e.name === name && e.unit === unit);
-    if (exercise?.sets.length) return `${exercise.sets[0].load} ${unit} × ${exercise.sets[0].reps}`;
+    if (exercise?.sets.length) return `${formatLoad(exercise.sets[0].load, unit)} × ${exercise.sets[0].reps}`;
   }
   return "No sets yet";
+}
+
+export function formatLoad(load: number, unit: string) {
+  return unit === "level" ? `Level ${load}` : `${load} ${unit}`;
 }
 
 export function dateLabel(date: string) {

@@ -1,8 +1,9 @@
-export type Unit = "kg" | "lb";
+export type WeightUnit = "kg" | "lb";
+export type Unit = WeightUnit | "level";
 export type Goal = "muscle" | "strength" | "fitness";
 export type LoadKind = "resistance" | "assistance";
 
-export interface TrainingProfile { unit: Unit; step: number; goal: Goal }
+export interface TrainingProfile { unit: WeightUnit; step: number; goal: Goal }
 export interface ExerciseDefinition { id: string; name: string; group: string; custom: boolean }
 export interface PlanExercise {
   key: string;

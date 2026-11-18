@@ -1,0 +1,53 @@
+# Copy this file and .env.example to a WUD folder on the hosting machine.
+# Rename .env.example to .env, fill in the blank values, then run:
+# docker compose pull
+# docker compose up -d --wait
+# Dashboard: http://localhost:3003 (unless WUD_PORT is changed).
+name: socialgym-updater
+
+services:
+  wud:
+    image: getwud/wud:9
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${WUD_PORT:-3003}:3000"
+    volumes:
+      # Docker Desktop must be using Linux containers.
+      # Docker API access lets WUD inspect, pull and recreate containers.
+      - /var/run/docker.sock:/var/run/docker.sock
+      - wud_data:/store
+    environment:
+      TZ: Asia/Singapore
+      WUD_AUTH_ADMIN_USER: ${WUD_ADMIN_USER:-admin}
+      WUD_AUTH_ADMIN_PASSWORD: ${WUD_ADMIN_PASSWORD:?Set WUD_ADMIN_PASSWORD in .env}
+      WUD_AUTH_SESSION_SECRET: ${WUD_SESSION_SECRET:?Set WUD_SESSION_SECRET in .env}
+
+      # Private GHCR authentication, independent of the host's docker login.
+      WUD_REGISTRY_GHCR_GITHUB_USERNAME: ${GHCR_USERNAME:?Set GHCR_USERNAME in .env}
+      WUD_REGISTRY_GHCR_GITHUB_TOKEN: ${GHCR_TOKEN:?Set GHCR_TOKEN in .env}
+
+      WUD_WATCHER_LOCAL_SOCKET: /var/run/docker.sock
+      # Only containers explicitly labelled wud.watch=true are monitored.
+      # The SocialGym app has this label; Postgres has wud.watch=false.
+      WUD_WATCHER_LOCAL_WATCHBYDEFAULT: "false"
+      WUD_WATCHER_LOCAL_WATCHATSTART: "true"
+      WUD_WATCHER_LOCAL_CRON: "${WUD_CRON:-* * * * *}"
+
+      # Recreate watched containers when their selected tag's digest changes.
+      # The app's wud.tag.include label keeps dev and prod separate.
+      WUD_TRIGGER_DOCKER_LOCAL_AUTO: "true"
+      WUD_TRIGGER_DOCKER_LOCAL_INCLUDEBYDEFAULT: "true"
+      WUD_TRIGGER_DOCKER_LOCAL_ONDIGEST: "true"
+      WUD_TRIGGER_DOCKER_LOCAL_DRYRUN: "false"
+      WUD_TRIGGER_DOCKER_LOCAL_PRUNE: "false"
+      WUD_TRIGGER_DOCKER_LOCAL_SELFUPDATE: "false"
+    labels:
+      wud.watch: "false"
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  wud_data:

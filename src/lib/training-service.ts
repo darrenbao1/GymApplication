@@ -120,7 +120,7 @@ async function mutate(store: Store, userId: string, input: unknown) {
     if (draft.version!==expected) throw new TrainingError("This workout changed in another tab. Reload before editing.",409);
     const exercises = draft.exercises as unknown as DraftExercise[];
     if (action==="save-draft") {
-      const rows = validateDraftRows(v.exercises,exercises.map(e=>e.key));
+      const rows = validateDraftRows(v.exercises,exercises.map(e=>e.key),exercises.filter(e=>e.unit==="level").map(e=>e.key));
       const sets = new Map(rows.map(e=>[e.key,e.sets]));
       await store.workoutDraft.update({where:{id:draftId},data:{exercises:json(exercises.map(e=>({...e,sets:sets.get(e.key)!}))),version:{increment:1}}});
     } else if (action==="discard-draft") {

@@ -39,13 +39,17 @@ export function validatePlan(value: unknown): {name: string; days: PlanDay[]} {
       const e = object(rawExercise), key = text(e.key, "Exercise key", 100);
       if (keys.has(key)) throw new TrainingError("Each exercise row needs a unique key.");
       keys.add(key); total++;
+      const unit = choice(e.unit, ["kg", "lb", "level"], "unit");
+      const kind = choice(e.kind, ["resistance", "assistance"], "weight type");
+      if (unit === "level" && kind !== "assistance") throw new TrainingError("Levels are for assisted lifts.");
+      const levels = unit === "level";
       return {
         key, exerciseId: text(e.exerciseId, "Exercise", 100),
         // The service replaces these with trusted catalogue/user-exercise metadata.
         name: "", group: "",
-        unit: choice(e.unit, ["kg", "lb"], "unit"), kind: choice(e.kind, ["resistance", "assistance"], "weight type"),
-        step: number(e.step, "Weight step", 0.01, 1000), sets: number(e.sets, "Sets", 1, 20, true),
-        reps: number(e.reps, "Reps", 1, 999, true), load: number(e.load, "Weight", 0, 100_000), rest: number(e.rest, "Rest", 0, 3600, true),
+        unit, kind,
+        step: number(e.step, levels ? "Level step" : "Weight step", levels ? 1 : 0.01, 1000, levels), sets: number(e.sets, "Sets", 1, 20, true),
+        reps: number(e.reps, "Reps", 1, 999, true), load: number(e.load, levels ? "Level" : "Weight", 0, 100_000, levels), rest: number(e.rest, "Rest", 0, 3600, true),
       };
     });
     return { type: text(d.type, "Day name", 40), exercises };
@@ -53,7 +57,7 @@ export function validatePlan(value: unknown): {name: string; days: PlanDay[]} {
   if (!total) throw new TrainingError("Add a lift first.");
   return { name: text(v.name, "Plan name", 70), days };
 }
-export function validateDraftRows(value: unknown, expectedKeys: string[]): {key: string; sets: WorkoutSet[]}[] {
+export function validateDraftRows(value: unknown, expectedKeys: string[], levelKeys: string[] = []): {key: string; sets: WorkoutSet[]}[] {
   if (!Array.isArray(value) || value.length !== expectedKeys.length) throw new TrainingError("The workout exercise list has changed.");
   const seen = new Set<string>();
   return value.map(raw => {
@@ -64,7 +68,8 @@ export function validateDraftRows(value: unknown, expectedKeys: string[]): {key:
     return {key, sets: e.sets.map(rawSet => {
       const s = object(rawSet);
       if (typeof s.done !== "boolean") throw new TrainingError("Set completion must be true or false.");
-      return { load: number(s.load, "Weight", 0, 100_000), reps: number(s.reps, "Reps", 1, 999, true), done: s.done };
+      const levels = levelKeys.includes(key);
+      return { load: number(s.load, levels ? "Level" : "Weight", 0, 100_000, levels), reps: number(s.reps, "Reps", 1, 999, true), done: s.done };
     })};
   });
 }
