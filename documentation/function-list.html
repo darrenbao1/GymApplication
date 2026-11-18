@@ -195,13 +195,13 @@
     </article>
     <article style="--color:var(--orange);margin-top:18px">
       <div class="card-head"><span class="id">F12 · REST ALERT SETTINGS</span><span class="badge">Coded · Physical-device check needed</span></div>
-      <h2>Choose sound, vibration and screen behaviour</h2>
+      <h2>Two timer controls</h2>
       <ul class="tasks">
-        <li>Add a Timers section in Profile/settings: Auto rest, Push notifications, Sound, Vibrate and Keep screen on. No repeat/reminder setting.</li>
-        <li>Proposed defaults: Auto rest on; Push notifications off until explicitly enabled and permission granted; Sound off; Vibrate on where supported; Keep screen on off.</li>
+        <li>Profile has two switches: Rest timer and Keep screen on. Rest timer combines countdown, sound, vibration and available push.</li>
+        <li>Rest timer defaults on; sound and vibration follow it. Keep screen on defaults off. Turning rest on requests notification permission when supported and configured; blocked permission does not disable the countdown.</li>
         <li>Provide Test sound &amp; vibration for the in-app cue only; clearly distinguish it from a push notification. Enable audio from a user tap and show when playback is blocked.</li>
         <li>While the app is active, show Rest done and one enabled sound/vibration cue. Avoid duplicate alerts if the same timer also arrives through push. Nothing repeats.</li>
-        <li>Feature-detect vibration and screen wake lock; show Unavailable instead of an ineffective toggle. Respect device sound/Focus settings.</li>
+        <li>Feature-detect vibration and screen wake lock. Keep screen on stays independent; turning Rest timer off cancels the active rest and unsubscribes this device.</li>
         <li>Alert preferences apply to this device; unsupported devices still show the visual Rest done state. Test on physical Android and iPhone devices.</li>
       </ul>
       <div class="example">PWA limits: Safari/iPhone does not support the Vibration API. Background pages may be suspended, so sound/vibration at the exact deadline cannot be promised. This is an in-app alert, not a native phone alarm.</div>
@@ -210,7 +210,7 @@
       <div class="card-head"><span class="id">F13 · PWA BACKGROUND ALERTS</span><span class="badge">Coded · Push setup needed</span></div>
       <h2>One notification when rest ends</h2>
       <ul class="tasks">
-        <li>Add an installable PWA manifest, service worker and an explicit Enable notifications action.</li>
+        <li>Add an installable PWA manifest and service worker. Offer Allow notifications only when rest is on and this device still needs push setup.</li>
         <li>Use Web Push with a saved deadline and a persistent server job. Send one rest-complete notification to the device that started the rest, when enabled. No reminder jobs or repeating notifications.</li>
         <li>Replacing, extending, skipping, finishing or discarding a rest cancels or updates its pending notification. Returning to the app keeps an unfinished countdown.</li>
         <li>Deduplicate the timer event across job retries and push handlers. Do not send a reminder when the notification is ignored or dismissed.</li>
@@ -282,6 +282,11 @@
       </ul>
       <div class="example">Thursday rest → Friday legs missed → Saturday suggests legs.<br>Skip legs: Sick → Saturday upper is next.<br>Do upper early → legs stays available until completed or skipped.<br>Unfinished workouts carry across Monday. Next cycle starts fresh explicitly.</div>
     </article>
+    <article style="--color:var(--blue);margin-top:18px">
+      <div class="card-head"><span class="id">F19 · SIMPLE PROFILE</span><span class="badge">Implemented locally</span></div>
+      <h2>Units + two timer switches</h2>
+      <ul class="tasks"><li>Profile keeps kg / lb. Remove Weight step and Goal from this page.</li><li>Configure the weight or level step per lift in the plan editor.</li><li>Rest timer: on / off for countdown and available alerts. Keep screen on remains separate.</li><li>Save choices on this device. Existing settings migrate to the combined rest control; existing lift settings and workout logs stay unchanged.</li></ul>
+    </article>
     <section class="questions" aria-labelledby="open-questions">
       <h2 id="open-questions">Decisions to return to</h2>
       <ul>
@@ -295,6 +300,6 @@
       </ul>
     </section>
   </main>
-  <footer>Feature record · F10–F18 are implemented locally. Cycle, API, worker and browser verification is recorded in the implementation plan. Real notification delivery still needs VAPID setup, permission and physical-phone verification.<br>Keep function IDs stable. Mark a function complete only after its agreed behaviour is implemented and verified. Add new ideas here as the backlog grows.</footer>
+  <footer>Feature record · F10–F19 are implemented locally. Cycle, API, worker and browser verification is recorded in the implementation plan. Real notification delivery still needs VAPID setup, permission and physical-phone verification.<br>Keep function IDs stable. Mark a function complete only after its agreed behaviour is implemented and verified. Add new ideas here as the backlog grows.</footer>
 </body>
 </html>

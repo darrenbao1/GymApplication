@@ -166,7 +166,7 @@ docker compose logs -f rest-worker
 
 For source development, run the worker in a second terminal with `node --env-file=.env.local scripts/rest-worker.mjs`. It uses the same source database and VAPID settings as Next.js.
 
-Open the app over HTTPS (or localhost for desktop testing), then use Profile → Timers → Enable notifications. Install through the browser's Install app option; on iPhone/iPad use Share → Add to Home Screen and enable notifications from the installed app. The app uses the S icon and opens in standalone mode. It caches only the public offline screen and icons: signing in, logging sets and syncing still require a connection.
+Open the app over HTTPS (or localhost for desktop testing), then use Profile → Timers → Rest timer on → Allow notifications. Install through the browser's Install app option; on iPhone/iPad use Share → Add to Home Screen and enable notifications from the installed app. The app uses the S icon and opens in standalone mode. It caches only the public offline screen and icons: signing in, logging sets and syncing still require a connection.
 
 Phone notification settings control push sound/vibration. Delivery is best effort, and alerts older than a minute are skipped rather than appearing long after a rest. The worker records its claim before sending, so a crash at that moment can miss a notification rather than send it twice. Cancellation is rechecked server-side and again before the service worker shows a notification. End-to-end delivery on physical iPhone/Android devices still needs verification with your deployed HTTPS origin.
 

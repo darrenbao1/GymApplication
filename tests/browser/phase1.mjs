@@ -233,12 +233,14 @@ export async function runBrowserTests({ base, cookie, origin }) {
     await page.getByRole("button", { name: "Close", exact: true }).click();
     await nav("Profile").click();
     await page.getByRole("heading", { name: "Timers", exact: true }).waitFor();
-    await page.getByRole("button", { name: "Enable notifications", exact: true }).click();
+    await page.getByRole("button", { name: "Allow notifications", exact: true }).click();
     await page.getByText("Notifications are blocked. Allow them in your browser or phone settings.", { exact: true }).first().waitFor();
-    assert(await page.getByRole("button", { name: "Enable notifications", exact: true }).isDisabled(), "Denied notification permission leaves a clear disabled state");
-    assert(await page.getByRole("checkbox", { name: "Auto rest", exact: true }).isChecked());
+    assert(await page.getByRole("button", { name: "Allow notifications", exact: true }).isDisabled(), "Denied notification permission leaves a clear disabled state");
+    assert(await page.getByRole("checkbox", { name: "Rest timer", exact: true }).isChecked());
     await page.getByRole("button", { name: "lbs", exact: true }).click();
-    await page.getByRole("button", { name: "1.25 lb", exact: true }).click();
+    assert.equal(await page.getByRole("checkbox").count(),2,"Only Rest timer and Keep screen on are shown");
+    assert.equal(await page.getByText("Weight step",{exact:true}).count(),0);
+    assert.equal(await page.getByText("Goal",{exact:true}).count(),0);
     await page.getByRole("button", { name: "Save settings", exact: true }).click();
     await page.getByRole("button", { name: "Saved", exact: true }).waitFor();
     await nav("Plan").click();
@@ -252,7 +254,7 @@ export async function runBrowserTests({ base, cookie, origin }) {
     await page.getByRole("button", { name: "New exercise", exact: true }).click();
     await page.getByLabel("Exercise name", { exact: true }).fill("Custom supported row");
     await page.getByRole("button", { name: "Add lift", exact: true }).click();
-    await page.getByText("3 × 8 · lb · 1.25 steps", { exact: true }).waitFor();
+    await page.getByText("3 × 8 · lb · 2.5 steps", { exact: true }).waitFor();
     await page.getByRole("button", { name: "Use plan", exact: true }).click();
     await page.getByRole("button", { name: "Use new plan", exact: true }).click();
     await page.getByRole("heading", { name: "Four-day B", exact: true }).waitFor();
@@ -273,7 +275,7 @@ export async function runBrowserTests({ base, cookie, origin }) {
     await page.getByRole("button", { name: "Start workout", exact: true }).click();
     await page.getByRole("button", { name: "Increase Custom supported row set 1 weight", exact: true }).click();
     await page.getByText("Draft saved", { exact: true }).waitFor();
-    assert.equal(await page.getByRole("spinbutton", { name: "Custom supported row set 1 weight in lb", exact: true }).inputValue(), "1.25");
+    assert.equal(await page.getByRole("spinbutton", { name: "Custom supported row set 1 weight in lb", exact: true }).inputValue(), "2.5");
     await page.screenshot({ path: ".runtime/test-results/workout-mobile.png", fullPage: true });
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "Phone logger fits");
     await page.getByRole("button", { name: "Discard", exact: true }).click();

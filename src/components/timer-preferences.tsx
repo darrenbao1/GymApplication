@@ -2,9 +2,10 @@
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import type { Dispatch, SetStateAction } from "react";
+import { normalizeTimerPreferences } from "@/lib/timer-preferences";
+import type { TimerPreferences } from "@/lib/timer-preferences";
 
-export type TimerPreferences = { autoRest: boolean; sound: boolean; vibrate: boolean; keepScreenOn: boolean };
-const DEFAULTS: TimerPreferences = { autoRest: true, sound: false, vibrate: true, keepScreenOn: false };
+const DEFAULTS = normalizeTimerPreferences(null);
 const PREFS_KEY = "socialgym_timer_preferences";
 const DEVICE_KEY = "socialgym_device_id";
 
@@ -23,7 +24,7 @@ const Context = createContext<TimerContext | null>(null);
 function readPreferences(): TimerPreferences {
   try {
     const saved = JSON.parse(localStorage.getItem(PREFS_KEY) || "{}");
-    return Object.fromEntries(Object.entries(DEFAULTS).map(([key, fallback]) => [key, typeof saved?.[key] === "boolean" ? saved[key] : fallback])) as TimerPreferences;
+    return normalizeTimerPreferences(saved);
   } catch { return DEFAULTS; }
 }
 
@@ -37,7 +38,7 @@ export function TimerPreferencesProvider({ children }: { children: React.ReactNo
   const oscillator = useRef<OscillatorNode | null>(null);
 
   const setPreferences = useCallback<Dispatch<SetStateAction<TimerPreferences>>>(value => {
-    const next = typeof value === "function" ? value(preferencesRef.current) : value;
+    const next = normalizeTimerPreferences(typeof value === "function" ? value(preferencesRef.current) : value);
     preferencesRef.current = next;
     updatePreferences(next);
     try { localStorage.setItem(PREFS_KEY, JSON.stringify(next)); } catch { /* Preferences still work for this visit. */ }

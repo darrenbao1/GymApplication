@@ -1,5 +1,6 @@
 import { chromium } from "@playwright/test";
 import assert from "node:assert/strict";
+import { createECDH, randomBytes } from "node:crypto";
 
 export async function runCycleBrowserTests({base,origin,cookie,api,sql,userId}) {
   const browser=await chromium.launch({channel:process.env.PLAYWRIGHT_CHANNEL||(process.platform==="win32"?"msedge":undefined),headless:true});
@@ -7,9 +8,15 @@ export async function runCycleBrowserTests({base,origin,cookie,api,sql,userId}) 
     const context=await browser.newContext({viewport:{width:390,height:844},timezoneId:"Asia/Singapore"});
     const split=cookie.indexOf("=");
     await context.addCookies([{name:cookie.slice(0,split),value:cookie.slice(split+1),url:base,httpOnly:true,sameSite:"Lax"}]);
+    await context.addInitScript(()=>{
+      if ("Notification" in window) {
+        Object.defineProperty(Notification,"permission",{configurable:true,get:()=>"default"});
+        Notification.requestPermission=async()=>"denied";
+      }
+    });
     const page=await context.newPage(), errors=[];
     page.on("pageerror",e=>errors.push(e.message));
-    const lift={key:"ui-push",exerciseId:"bench",unit:"kg",kind:"resistance",step:2.5,sets:1,reps:8,load:20,rest:0};
+    const lift={key:"ui-push",exerciseId:"bench",unit:"kg",kind:"resistance",step:2.5,sets:2,reps:8,load:20,rest:120};
     await api(cookie,{action:"save-plan",planId:null,expectedActiveId:null,expectedVersion:null,name:"Flexible split",timeZone:"Asia/Singapore",days:[{type:"Push",exercises:[lift]},{type:"Rest",exercises:[]},{type:"Legs",exercises:[{...lift,key:"ui-leg"}]},{type:"Upper",exercises:[{...lift,key:"ui-upper"}]}]});
     await page.goto(`${base}/workout`);
     const card=page.getByTestId("next-workout");
@@ -19,6 +26,59 @@ export async function runCycleBrowserTests({base,origin,cookie,api,sql,userId}) 
     await page.getByRole("button",{name:"Change",exact:true}).click();
     await page.getByRole("button",{name:"Start Day 4 Upper",exact:true}).click();
     await page.getByRole("button",{name:"Complete Barbell bench press set 1",exact:true}).click();
+    await page.getByTestId("rest-timer").waitFor();
+    await page.locator(".mobile-nav").getByRole("button",{name:"Profile",exact:true}).click();
+    await page.getByRole("heading",{name:"Timers",exact:true}).waitFor();
+    assert.equal(await page.getByRole("checkbox").count(),2);
+    const screen=page.getByRole("checkbox",{name:/Keep screen on/});
+    const screenBefore=await screen.isChecked();
+    await page.getByRole("checkbox",{name:"Rest timer",exact:true}).click();
+    await page.getByTestId("rest-timer").waitFor({state:"hidden"});
+    await page.waitForFunction(()=>JSON.parse(localStorage.getItem("socialgym_timer_preferences")).autoRest===false);
+    let prefs=await page.evaluate(()=>JSON.parse(localStorage.getItem("socialgym_timer_preferences")));
+    assert.equal(prefs.sound,false);assert.equal(prefs.vibrate,false);assert.equal(prefs.keepScreenOn,screenBefore);
+    assert.equal((await api(cookie)).restTimer,null,"Turning rest off cancels the server deadline");
+    await page.getByRole("checkbox",{name:"Rest timer",exact:true}).check();
+    await page.getByRole("button",{name:"Allow notifications",exact:true}).waitFor();
+    await page.waitForFunction(()=>JSON.parse(localStorage.getItem("socialgym_timer_preferences")).sound===true);
+    prefs=await page.evaluate(()=>JSON.parse(localStorage.getItem("socialgym_timer_preferences")));
+    assert.equal(prefs.vibrate,true);assert.equal(prefs.keepScreenOn,screenBefore);
+    await page.reload();
+    assert(await page.getByRole("checkbox",{name:"Rest timer",exact:true}).isChecked(),"Master switch persists");
+    // Use a synthetic browser subscription and the real authenticated API.
+    // No browser push service or real notification is contacted by this fixture.
+    const ec=createECDH("prime256v1");ec.generateKeys();
+    const testSubscription={endpoint:`https://fcm.googleapis.com/fcm/send/profile-test-${randomBytes(12).toString("hex")}`,keys:{p256dh:ec.getPublicKey().toString("base64url"),auth:randomBytes(16).toString("base64url")}};
+    await page.evaluate(subscription=>{
+      let current=null;
+      Object.defineProperty(Notification,"permission",{configurable:true,get:()=>"granted"});
+      Notification.requestPermission=async()=>"granted";
+      PushManager.prototype.getSubscription=async()=>current;
+      PushManager.prototype.subscribe=async function(options){
+        current={options:{applicationServerKey:options.applicationServerKey},toJSON:()=>subscription,unsubscribe:async()=>{current=null;return true;}};
+        return current;
+      };
+    },testSubscription);
+    await page.getByRole("button",{name:"Allow notifications",exact:true}).click();
+    await page.getByText("Notifications on. One alert when rest ends.",{exact:true}).waitFor();
+    const deviceId=await page.evaluate(()=>localStorage.getItem("socialgym_device_id"));
+    const pushStatus=async()=>await (await context.request.get(`${base}/api/push?deviceId=${deviceId}`)).json();
+    assert.equal((await pushStatus()).enabled,true,"Rest alerts subscribe this device");
+    await page.getByRole("checkbox",{name:"Rest timer",exact:true}).click();
+    await page.waitForFunction(()=>JSON.parse(localStorage.getItem("socialgym_timer_preferences")).autoRest===false);
+    // Wait for the handler's server/browser unsubscribe to finish.
+    await page.waitForFunction(()=>!document.querySelector('input[type="checkbox"]')?.disabled);
+    assert.equal((await pushStatus()).enabled,false,"Master off removes its push subscription");
+    await page.getByRole("checkbox",{name:"Rest timer",exact:true}).check();
+    await page.getByText("Notifications on. One alert when rest ends.",{exact:true}).waitFor();
+    assert.equal((await pushStatus()).enabled,true,"Master on restores already-permitted push");
+    for(const width of [320,390]) {
+      await page.setViewportSize({width,height:844});
+      assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+      await page.screenshot({path:`.runtime/test-results/profile-minimal-${width}.png`,fullPage:true});
+    }
+    await page.locator(".mobile-nav").getByRole("button",{name:"Workout",exact:true}).click();
+
     await page.getByRole("button",{name:"Finish workout",exact:true}).click();
     await page.getByRole("heading",{name:"Workout saved",exact:true}).waitFor();
     await page.getByRole("button",{name:"Done",exact:true}).click();
