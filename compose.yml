@@ -12,6 +12,9 @@ services:
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?Set BETTER_AUTH_SECRET in .env}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+      VAPID_SUBJECT: ${VAPID_SUBJECT:-}
     depends_on:
       db:
         condition: service_healthy
@@ -22,6 +25,34 @@ services:
       wud.watch: "true"
       wud.watch.digest: "true"
       # Stay on the chosen tag; never switch between dev and prod.
+      wud.tag.include: "^${IMAGE_TAG}$"
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  rest-worker:
+    image: ${IMAGE_REPOSITORY:?Set IMAGE_REPOSITORY in .env}:${IMAGE_TAG:?Set IMAGE_TAG to dev or prod in .env}
+    restart: unless-stopped
+    command: ["node", "scripts/rest-worker.mjs"]
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-socialgym}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@db:5432/${POSTGRES_DB:-socialgym}
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+      VAPID_SUBJECT: ${VAPID_SUBJECT:-}
+    depends_on:
+      app:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "scripts/rest-worker.mjs", "--healthcheck"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    labels:
+      wud.watch: "true"
+      wud.watch.digest: "true"
       wud.tag.include: "^${IMAGE_TAG}$"
     logging:
       driver: json-file

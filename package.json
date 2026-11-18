@@ -16,7 +16,8 @@
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
     "db:studio": "prisma studio",
-    "test:e2e": "node scripts/run-browser-tests.mjs"
+    "test:e2e": "node scripts/run-browser-tests.mjs",
+    "push:keys": "node scripts/generate-vapid-keys.mjs"
   },
   "dependencies": {
     "@prisma/adapter-pg": "7.10.1",
@@ -27,7 +28,8 @@
     "pg": "^8.0.0",
     "prisma": "7.10.1",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "web-push": "4.0.0"
   },
   "devDependencies": {
     "@playwright/test": "1.65.1",
@@ -36,6 +38,7 @@
     "@types/pg": "^8.0.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
+    "@types/web-push": "3.6.4",
     "eslint": "^9.0.0",
     "eslint-config-next": "16.4.6",
     "tailwindcss": "4.3.5",

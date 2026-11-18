@@ -18,3 +18,5 @@ src/generated/
 !tests/**
 !public/
 !public/**
+!scripts/
+!scripts/rest-worker.mjs

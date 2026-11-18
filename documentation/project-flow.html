@@ -81,23 +81,25 @@
           <section class="lane"><h2>Server logic</h2><p>Prisma → PostgreSQL</p>
             <article class="node" id="auth" style="--color:var(--integration)"><strong>Better Auth + Prisma</strong><small>src/lib/auth.ts<br>Google identity + server sessions.</small></article>
             <article class="node" id="service" style="--color:var(--integration)"><strong>Training service</strong><small>training-service.ts<br>Owner checks · user-row lock<br>Version checks · input validation.</small></article>
+            <article class="node" id="pushworker" style="--color:var(--integration)"><strong>rest-worker → Web Push</strong><small>Persistent deadline · One send attempt<br>Device permission · VAPID runtime keys<br>Service worker checks before display.</small></article>
             <article class="node" id="snapshot" style="--color:var(--integration)"><strong>Snapshot rules</strong><small>Draft keeps plan/lift details.<br>Finish is safe to retry.<br>Later plan edits do not rewrite logs.</small></article>
           </section>
           <section class="lane"><h2>Stored data</h2><p>Private to the signed-in user</p>
             <article class="node" id="authdata" style="--color:var(--data)"><strong>User / Session / Account</strong><small>Authentication records<br>Verification table included.</small></article>
             <article class="node" id="plandata" style="--color:var(--data)"><strong>TrainingPlan</strong><small>JSON days + lift settings<br>Partial unique index: one active plan.</small></article>
-            <article class="node" id="draftdata" style="--color:var(--data)"><strong>WorkoutDraft → LoggedWorkout</strong><small>Current draft + version<br>Completed sets saved as snapshots.</small></article>
+            <article class="node" id="draftdata" style="--color:var(--data)"><strong>WorkoutDraft → LoggedWorkout</strong><small>Current draft + version<br>Completed sets + duration saved as snapshots.</small></article>
+            <article class="node" id="timerdata" style="--color:var(--data)"><strong>RestTimer / PushDevice</strong><small>One rest deadline + initiator device<br>Cancellation and single delivery claim.</small></article>
             <article class="node" id="profiledata" style="--color:var(--data)"><strong>TrainingProfile / CustomExercise</strong><small>New-lift defaults<br>User's own exercise list.</small></article>
           </section>
         </div>
-        <div class="empty"><strong>Phase 1 scope</strong><p>Real app and database flows are coded. Google credentials and a real-account login check are still needed. The separate phase1.html file remains a sample-data design preview.</p></div>
+        <div class="empty"><strong>Phase 1 scope</strong><p>Workout duration, rest countdown and PWA flows are coded. Background push needs runtime VAPID keys, user permission and physical-phone verification. The separate phase1.html file remains a sample-data design preview.</p></div>
       </div>
     </section>
     <aside id="detail" aria-label="Flow details"><h2>Rules to remember</h2><p>One active plan per user.<br><br>Past plans are read-only.<br><br>Old workouts keep their own details.<br><br>Draft saves reject stale versions.<br><br>New users start empty.<br><br>No production demo-login bypass.</p><h2 style="margin-top:28px">Where to change it</h2><p>UI: src/components/<br><br>API: src/app/api/training/<br><br>Rules: src/lib/training-service.ts<br><br>Schema: prisma/schema.prisma</p></aside>
   </main>
-  <footer>Phase 1 implementation map · No deployment claimed · Real Google OAuth verification pending.</footer>
+  <footer>Application flow map · Timer/PWA delivery verification uses local fixtures; physical-phone notification checks remain required.</footer>
 <script>
-const pairs=[['home','login'],['login','authapi'],['authapi','auth'],['auth','authdata'],['plan','saveplan'],['saveplan','trainingapi'],['workout','savesets'],['savesets','trainingapi'],['history','read'],['read','trainingapi'],['trainingapi','service'],['service','plandata'],['service','profiledata'],['trainingapi','snapshot'],['snapshot','draftdata']];
+const pairs=[['home','login'],['login','authapi'],['authapi','auth'],['auth','authdata'],['plan','saveplan'],['saveplan','trainingapi'],['workout','savesets'],['savesets','trainingapi'],['history','read'],['read','trainingapi'],['trainingapi','service'],['service','plandata'],['service','profiledata'],['trainingapi','snapshot'],['snapshot','draftdata'],['service','timerdata'],['pushworker','timerdata']];
 function draw(){const canvas=document.getElementById('canvas'),svg=document.getElementById('cables'),r=canvas.getBoundingClientRect();svg.setAttribute('viewBox','0 0 '+r.width+' '+r.height);svg.innerHTML='<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#647681"/></marker></defs>';for(const[a,b]of pairs){const x=document.getElementById(a).getBoundingClientRect(),y=document.getElementById(b).getBoundingClientRect(),x1=x.right-r.left,y1=x.top+x.height/2-r.top,x2=y.left-r.left,y2=y.top+y.height/2-r.top,c=Math.max(18,(x2-x1)*.5),p=document.createElementNS('http://www.w3.org/2000/svg','path');p.setAttribute('d','M'+x1+','+y1+' C'+(x1+c)+','+y1+' '+(x2-c)+','+y2+' '+x2+','+y2);p.setAttribute('fill','none');p.setAttribute('stroke','#647681');p.setAttribute('stroke-width','1');p.setAttribute('opacity','.6');p.setAttribute('marker-end','url(#arrow)');svg.appendChild(p);}}
 new ResizeObserver(()=>requestAnimationFrame(draw)).observe(document.getElementById('canvas'));document.fonts.ready.then(draw);
 </script></body>

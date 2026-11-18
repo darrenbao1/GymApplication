@@ -15,6 +15,20 @@ export async function runBrowserTests({ base, cookie, origin }) {
     await context.addCookies([{ name: cookie.slice(0, separator), value: cookie.slice(separator + 1), url: base, httpOnly: true, sameSite: "Lax" }]);
     await context.addCookies([{ name: "socialgym_setup", value: encodeURIComponent(JSON.stringify({ unit: "kg", step: 2.5, goal: "strength" })), url: base, sameSite: "Lax" }]);
     const page = await context.newPage();
+    // Timer displays and finish requests must use the server clock even when
+    // the phone is two minutes ahead. The service worker keeps its own clock.
+    await page.addInitScript(() => {
+      const realNow = Date.now.bind(Date);
+      Date.now = () => realNow() + 120_000;
+    });
+    // Denied notification permission must be a normal settings state. No real
+    // browser push subscription or notification is sent by this fixture.
+    await page.addInitScript(() => {
+      if ("Notification" in window) {
+        Object.defineProperty(Notification, "permission", { configurable: true, get: () => "default" });
+        Notification.requestPermission = async () => "denied";
+      }
+    });
     page.on("pageerror", error => errors.push(error.message));
     const nav = name => page.locator(".desktop-nav").getByRole("button", { name, exact: true });
     async function checkModalPosition() {
@@ -41,6 +55,22 @@ export async function runBrowserTests({ base, cookie, origin }) {
     }
     await page.goto(`${base}/plan`);
     await page.getByRole("heading", { name: "No plan yet", exact: true }).waitFor();
+    const manifestUrl = await page.locator('link[rel="manifest"]').getAttribute("href");
+    assert(manifestUrl, "App exposes its PWA manifest");
+    const manifestResponse = await context.request.get(new URL(manifestUrl, base).href);
+    assert.equal(manifestResponse.status(), 200);
+    const manifest = await manifestResponse.json();
+    assert.equal(manifest.name, "SocialGym");
+    assert.equal(manifest.display, "standalone");
+    assert(manifest.icons.some(icon => icon.sizes === "192x192"));
+    assert(manifest.icons.some(icon => icon.sizes === "512x512"));
+    for (const icon of manifest.icons) {
+      const response = await context.request.get(new URL(icon.src, base).href);
+      assert.equal(response.status(), 200, `PWA icon exists: ${icon.src}`);
+      assert.match(response.headers()["content-type"], /^image\//);
+    }
+    await page.evaluate(async () => { await navigator.serviceWorker.ready; });
+    await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
     assert.equal((await (await context.request.get(`${base}/api/training`)).json()).profile.goal, "strength", "Pre-login setup initializes a new profile");
     await page.getByRole("button", { name: "Create plan", exact: true }).click();
     await page.getByLabel("Plan name", { exact: true }).fill("Weekly A");
@@ -57,31 +87,82 @@ export async function runBrowserTests({ base, cookie, origin }) {
     await page.getByText("30 kg", { exact: true }).waitFor();
     await page.screenshot({ path: ".runtime/test-results/plan-desktop.png", fullPage: true });
     await page.getByRole("button", { name: "Start workout", exact: true }).click();
+    await page.getByTestId("workout-elapsed").waitFor();
+    await page.waitForFunction(() => /^0:\d{2}$/.test(document.querySelector('[data-testid="workout-elapsed"]')?.textContent?.trim() || ""));
+    const draftWriteErrors = [];
+    page.on("response", response => {
+      if (response.status() >= 400 && response.url() === `${base}/api/training` && response.request().postDataJSON()?.action === "save-draft") {
+        draftWriteErrors.push(response.status());
+      }
+    });
+    let holdFirstSave = true;
+    let releaseFirstSave;
+    const firstSaveGate = new Promise(resolve => { releaseFirstSave = resolve; });
     await page.route("**/api/training", async route => {
-      if (route.request().postDataJSON()?.action === "save-draft") await new Promise(resolve => setTimeout(resolve, 120));
+      if (route.request().postDataJSON()?.action === "save-draft") {
+        if (holdFirstSave) { holdFirstSave = false; await firstSaveGate; }
+        await new Promise(resolve => setTimeout(resolve, 120));
+      }
       await route.continue();
     });
+    // A completion queued behind a weight save must disappear when the same
+    // set is unchecked before that earlier save returns. This used to send a
+    // stale completed event with done:false and leave every queued edit unsaved.
+    const firstSaveRequest = page.waitForRequest(request => request.url() === `${base}/api/training` && request.postDataJSON()?.action === "save-draft");
+    await page.getByRole("button", { name: "Increase Barbell bench press set 2 weight", exact: true }).click();
+    await firstSaveRequest;
+    try {
+      await page.getByRole("button", { name: "Complete Assisted pull-up set 2", exact: true }).click();
+      await page.getByRole("button", { name: "Unmark Assisted pull-up set 2", exact: true }).click();
+    } finally { releaseFirstSave(); }
+    await nav("Plan").click();
+    await page.getByRole("heading", { name: "Weekly A", exact: true }).waitFor();
+    await page.getByRole("button", { name: "Resume workout", exact: true }).click();
+    await page.getByText("Draft saved", { exact: true }).waitFor();
+    assert.equal(await page.getByRole("spinbutton", { name: "Barbell bench press set 2 weight in kg", exact: true }).inputValue(), "57.5");
+    assert.equal(await page.getByRole("button", { name: "Complete Assisted pull-up set 2", exact: true }).getAttribute("aria-pressed"), "false");
+    const toggledDraft = await (await context.request.get(`${base}/api/training`)).json();
+    assert.equal(toggledDraft.draft.exercises[1].sets[1].done, false);
+    assert.equal(toggledDraft.restTimer, null, "An undone queued set does not start rest");
+    assert.deepEqual(draftWriteErrors, [], "Rapid check/uncheck never rejects a queued save");
     await page.getByRole("button", { name: "Increase Barbell bench press set 1 weight", exact: true }).click();
     await page.getByRole("spinbutton", { name: "Barbell bench press set 1 reps", exact: true }).fill("9");
     await page.getByRole("button", { name: "Complete Barbell bench press set 1", exact: true }).click();
     await page.getByRole("button", { name: "Decrease Assisted pull-up set 1 weight", exact: true }).click();
     await page.getByRole("button", { name: "Complete Assisted pull-up set 1", exact: true }).click();
+    await page.getByTestId("rest-timer").waitFor();
     // Navigation must wait for queued edits, including edits made during a save.
     await nav("Plan").click();
     await page.getByRole("heading", { name: "Weekly A", exact: true }).waitFor();
     await page.getByRole("button", { name: "Resume workout", exact: true }).click();
     await page.getByText("Draft saved", { exact: true }).waitFor();
     await page.reload();
+    await page.getByTestId("workout-elapsed").waitFor();
+    await page.getByTestId("rest-timer").waitFor();
+    const savedRest = (await (await context.request.get(`${base}/api/training`)).json()).restTimer;
+    assert(savedRest, "Rest survives navigation and reload");
+    await page.screenshot({ path: ".runtime/test-results/workout-rest-desktop.png", fullPage: true });
+    await page.getByRole("button", { name: "+30s", exact: true }).click();
+    await page.waitForFunction(async ({base, prior}) => {
+      const data = await (await fetch(`${base}/api/training`)).json();
+      return data.restTimer && data.restTimer.id !== prior;
+    }, {base, prior:savedRest.id});
+    const extendedRest = (await (await context.request.get(`${base}/api/training`)).json()).restTimer;
+    assert.equal(Date.parse(extendedRest.endsAt) - Date.parse(savedRest.endsAt), 30_000, "Rest extension adds thirty seconds");
+    await page.getByRole("button", { name: "Skip rest", exact: true }).click();
+    await page.getByTestId("rest-timer").waitFor({state:"hidden"});
     assert.equal(await page.getByRole("spinbutton", { name: "Barbell bench press set 1 weight in kg", exact: true }).inputValue(), "57.5");
     assert.equal(await page.getByRole("spinbutton", { name: "Barbell bench press set 1 reps", exact: true }).inputValue(), "9");
     assert.equal(await page.getByRole("spinbutton", { name: "Assisted pull-up set 1 weight in kg", exact: true }).inputValue(), "27.5");
     await page.getByRole("button", { name: "Finish workout", exact: true }).click();
     await page.getByRole("heading", { name: "Workout saved", exact: true }).waitFor();
+    await page.getByRole("dialog").getByTestId("workout-duration").waitFor();
     await checkModalPosition();
     await page.getByRole("button", { name: "View history", exact: true }).click();
     await page.getByRole("button", { name: "View Upper workout", exact: true }).click();
     await page.getByRole("dialog").getByText("1. 57.5 kg × 9", { exact: true }).waitFor();
     await page.getByRole("dialog").getByText("1. 27.5 kg assistance × 8", { exact: true }).waitFor();
+    await page.getByRole("dialog").getByTestId("workout-duration").waitFor();
     await page.getByRole("button", { name: "Close", exact: true }).click();
 
     // Change only future pull-ups to band levels; existing kg logs stay intact.
@@ -130,6 +211,11 @@ export async function runBrowserTests({ base, cookie, origin }) {
     await page.getByRole("dialog").getByText("1. 27.5 kg assistance × 8", { exact: true }).waitFor();
     await page.getByRole("button", { name: "Close", exact: true }).click();
     await nav("Profile").click();
+    await page.getByRole("heading", { name: "Timers", exact: true }).waitFor();
+    await page.getByRole("button", { name: "Enable notifications", exact: true }).click();
+    await page.getByText("Notifications are blocked. Allow them in your browser or phone settings.", { exact: true }).first().waitFor();
+    assert(await page.getByRole("button", { name: "Enable notifications", exact: true }).isDisabled(), "Denied notification permission leaves a clear disabled state");
+    assert(await page.getByRole("checkbox", { name: "Auto rest", exact: true }).isChecked());
     await page.getByRole("button", { name: "lbs", exact: true }).click();
     await page.getByRole("button", { name: "1.25 lb", exact: true }).click();
     await page.getByRole("button", { name: "Save settings", exact: true }).click();
@@ -189,8 +275,19 @@ export async function runBrowserTests({ base, cookie, origin }) {
     await page.goto(`${base}/plan`);
     await page.getByRole("button", { name: "Continue with Google", exact: true }).waitFor();
     assert.equal((await context.request.get(`${base}/api/training`)).status(), 401);
+    const cachedUrls = await page.evaluate(async () => {
+      const urls = [];
+      for (const name of await caches.keys()) for (const request of await (await caches.open(name)).keys()) urls.push(request.url);
+      return urls;
+    });
+    assert(cachedUrls.every(url => !/\/(api|plan|workout|history|profile)(\/|\?|$)/.test(new URL(url).pathname)), "PWA never caches private pages or APIs");
+    await context.setOffline(true);
+    await page.goto(`${base}/offline-navigation-test`);
+    assert.match(await page.locator("body").textContent(), /offline|connection/i, "Offline navigation has a safe fallback");
+    await context.setOffline(false);
     assert.deepEqual(errors, [], "No browser runtime errors");
-    console.log("PASS: browser first plan, custom lifts/day types, settings, band levels/steps, saved draft reload, lift logs, profile defaults, replacement archive, immutable kg/level history, phone/desktop layouts and sign-out protection.");
+    assert.deepEqual(draftWriteErrors, [], "All browser draft saves were accepted");
+    console.log("PASS: browser PWA manifest/icons/worker/offline privacy, workout duration/rest persistence and controls, first plan, band levels, saved drafts/logs, profile defaults, immutable history, responsive modals and sign-out protection.");
   } catch (error) {
     for (const context of browser.contexts()) for (const page of context.pages()) await page.screenshot({ path: ".runtime/test-results/failure.png", fullPage: true }).catch(() => {});
     throw error;

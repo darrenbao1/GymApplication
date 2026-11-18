@@ -3,6 +3,8 @@ import { getDb } from "./db";
 import { EXERCISES } from "./exercises";
 import type { DraftExercise, LoggedWorkout, PlanDay, TrainingData, TrainingPlan, TrainingProfile, WorkoutDraft } from "./training-types";
 import { TrainingError, nullableId, number, object, text, validateDraftRows, validatePlan, validateProfile, version } from "./training-validation";
+import { applyRestCommand, updateRestForDraft } from "./rest-service";
+import { finishTiming } from "./timer-validation";
 
 export { TrainingError, validateProfile } from "./training-validation";
 type Store = Prisma.TransactionClient;
@@ -26,14 +28,17 @@ async function loadData(store: Store, userId: string): Promise<TrainingData> {
   const custom = await store.customExercise.findMany({where:{userId},orderBy:{name:"asc"}});
   const drafts = await store.workoutDraft.findUnique({where:{userId}});
   const logs = await store.loggedWorkout.findMany({where:{userId},orderBy:[{completedAt:"desc"},{id:"desc"}]});
+  const rest = await store.restTimer.findFirst({where:{userId,cancelledAt:null,acknowledgedAt:null}});
   if (!user) throw new TrainingError("Account not found.", 404);
   const mapped: TrainingPlan[] = plans.map(p => ({id:p.id,name:p.name,days:p.days as unknown as PlanDay[],count:(p.days as unknown as PlanDay[]).length,version:p.version,createdAt:p.createdAt.toISOString(),archivedAt:p.archivedAt?.toISOString()??null}));
   const draft: WorkoutDraft | null = drafts ? {id:drafts.id,planId:drafts.planId,planName:drafts.planName,dayLabel:drafts.dayLabel,dayIndex:drafts.dayIndex,dayType:drafts.dayType,exercises:drafts.exercises as unknown as DraftExercise[],version:drafts.version,startedAt:drafts.startedAt.toISOString()} : null;
   return {
+    serverNow:new Date().toISOString(),
     user, profile:settings?{unit:settings.unit as TrainingProfile["unit"],step:settings.step,goal:settings.goal as TrainingProfile["goal"]}:defaults,
     activePlan:mapped.find(p=>!p.archivedAt)??null, archivedPlans:mapped.filter(p=>p.archivedAt),
     exercises:[...EXERCISES,...custom.map(e=>({id:e.id,name:e.name,group:e.group,custom:true}))], draft,
-    workouts:logs.map(l=>({id:l.id,planId:l.planId,planName:l.planName,dayLabel:l.dayLabel,dayType:l.dayType,sourceDraftId:l.sourceDraftId,completedAt:l.completedAt.toISOString(),exercises:l.exercises as unknown as LoggedWorkout["exercises"]})),
+    restTimer:rest?{id:rest.id,exerciseKey:rest.exerciseKey,exerciseName:rest.exerciseName,setIndex:rest.setIndex,endsAt:rest.endsAt.toISOString(),deviceId:rest.deviceId,version:rest.version}:null,
+    workouts:logs.map(l=>({id:l.id,planId:l.planId,planName:l.planName,dayLabel:l.dayLabel,dayType:l.dayType,sourceDraftId:l.sourceDraftId,completedAt:l.completedAt.toISOString(),startedAt:l.startedAt?.toISOString()??null,durationSeconds:l.durationSeconds,exercises:l.exercises as unknown as LoggedWorkout["exercises"]})),
   };
 }
 
@@ -57,6 +62,10 @@ async function canonicalDays(store: Store, userId: string, days: PlanDay[]) {
 async function mutate(store: Store, userId: string, input: unknown) {
   const v = object(input);
   const action = text(v.action,"Action",40);
+  if (["extend-rest","ack-rest","cancel-rest"].includes(action)) {
+    await applyRestCommand(store,userId,v,action);
+    return;
+  }
   if (action === "save-profile") {
     const values = validateProfile(v.profile);
     await store.trainingProfile.upsert({where:{userId},create:{userId,...values},update:values});
@@ -122,13 +131,16 @@ async function mutate(store: Store, userId: string, input: unknown) {
     if (action==="save-draft") {
       const rows = validateDraftRows(v.exercises,exercises.map(e=>e.key),exercises.filter(e=>e.unit==="level").map(e=>e.key));
       const sets = new Map(rows.map(e=>[e.key,e.sets]));
-      await store.workoutDraft.update({where:{id:draftId},data:{exercises:json(exercises.map(e=>({...e,sets:sets.get(e.key)!}))),version:{increment:1}}});
+      const next = exercises.map(e=>({...e,sets:sets.get(e.key)!}));
+      await updateRestForDraft(store,userId,draftId,exercises,next,v.timer);
+      await store.workoutDraft.update({where:{id:draftId},data:{exercises:json(next),version:{increment:1}}});
     } else if (action==="discard-draft") {
       await store.workoutDraft.delete({where:{id:draftId}});
     } else {
       const completed = exercises.map(e=>({key:e.key,name:e.name,unit:e.unit,kind:e.kind,sets:e.sets.filter(s=>s.done).map(s=>({load:s.load,reps:s.reps}))})).filter(e=>e.sets.length);
       if (!completed.length) throw new TrainingError("Complete at least one set before saving.");
-      await store.loggedWorkout.create({data:{userId,planId:draft.planId,planName:draft.planName,dayLabel:draft.dayLabel,dayType:draft.dayType,sourceDraftId:draftId,exercises:json(completed)}});
+      const timing = finishTiming(draft.startedAt,v.finishedAt);
+      await store.loggedWorkout.create({data:{userId,planId:draft.planId,planName:draft.planName,dayLabel:draft.dayLabel,dayType:draft.dayType,sourceDraftId:draftId,exercises:json(completed),...timing}});
       await store.workoutDraft.delete({where:{id:draftId}});
     }
     return;

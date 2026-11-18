@@ -10,17 +10,22 @@ interface Context {
   mutate: (command: TrainingCommand) => Promise<TrainingData>;
   navigate: (path: string) => Promise<void>;
   registerFlush: (flush: (() => Promise<void>) | null) => void;
+  refreshRestTimer: () => Promise<void>;
+  serverOffset: number;
 }
 const TrainingContext = createContext<Context | null>(null);
 
 export function TrainingProvider({ initial, children }: { initial: TrainingData; children: React.ReactNode }) {
   const [data, setData] = useState(initial);
+  const [serverOffset, setServerOffset] = useState(() => Date.parse(initial.serverNow) - Date.now());
   const [pending, setPending] = useState(0);
   const [error, setError] = useState("");
   const router = useRouter();
   const flushRef = useRef<(() => Promise<void>) | null>(null);
+  const epoch = useRef(0);
   const registerFlush = useCallback((flush: (() => Promise<void>) | null) => { flushRef.current = flush; }, []);
   const mutate = useCallback(async (command: TrainingCommand) => {
+    epoch.current++;
     setPending(n => n + 1); setError("");
     try {
       const response = await fetch("/api/training", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(command) });
@@ -29,15 +34,27 @@ export function TrainingProvider({ initial, children }: { initial: TrainingData;
         if (response.status === 401) router.push("/sign-in");
         throw new ApiError(result.error || "Could not save. Please try again.", response.status);
       }
-      setData(result); return result as TrainingData;
+      epoch.current++; setServerOffset(Date.parse(result.serverNow) - Date.now()); setData(result); return result as TrainingData;
     } catch (e) { setError(e instanceof Error ? e.message : "Could not save. Please try again."); throw e; }
     finally { setPending(n => n - 1); }
   }, [router]);
+  const refreshRestTimer = useCallback(async () => {
+    const started = epoch.current;
+    try {
+      const response = await fetch("/api/training", { cache: "no-store" });
+      if (!response.ok) return;
+      const result: TrainingData = await response.json();
+      if (epoch.current === started) {
+        setServerOffset(Date.parse(result.serverNow) - Date.now());
+        setData(current => ({ ...current, restTimer: result.restTimer }));
+      }
+    } catch { /* Reopening offline must not erase an existing countdown. */ }
+  }, []);
   const navigate = useCallback(async (path: string) => {
     try { await flushRef.current?.(); router.push(path); }
     catch { /* Keep the current page and unsaved sets visible. */ }
   }, [router]);
-  return <TrainingContext.Provider value={{ data, busy: pending > 0, error, setError, mutate, navigate, registerFlush }}>{children}</TrainingContext.Provider>;
+  return <TrainingContext.Provider value={{ data, busy: pending > 0, error, setError, mutate, navigate, registerFlush, refreshRestTimer, serverOffset }}>{children}</TrainingContext.Provider>;
 }
 
 export function useTraining() {

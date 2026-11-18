@@ -168,6 +168,69 @@
       </ul>
       <div class="example">New accounts start empty. Temporary test sessions exist only inside disposable test databases; no production login bypass is added.</div>
     </article>
+    <article style="--color:var(--blue);margin-top:18px">
+      <div class="card-head"><span class="id">F10 · WORKOUT TIME</span><span class="badge">Verified locally</span></div>
+      <h2>Time the workout and save its duration</h2>
+      <ul class="tasks">
+        <li>Start an elapsed timer when Start workout succeeds. Show a small clock beside the workout title.</li>
+        <li>Include rest time. Keep counting while navigating away, refreshing or locking the phone; reopening calculates the elapsed time from saved timestamps.</li>
+        <li>Capture the finish time on Finish workout and save a stable duration; retries must not extend it or duplicate the log.</li>
+        <li>Show duration in Workout saved and History. Older logs with no recorded duration show no invented value.</li>
+        <li>Discarding a workout saves no duration. No pause control in the first version. Clocks use server time to handle phone clock differences.</li>
+      </ul>
+      <div class="example"><a href="workout-timers.html">Timer design preview</a> · Example: Start 18:00 → Finish 18:48 = 48 min, including rests.</div>
+    </article>
+    <article style="--color:var(--teal);margin-top:18px">
+      <div class="card-head"><span class="id">F11 · REST COUNTDOWN</span><span class="badge">Verified locally</span></div>
+      <h2>Check a set → start its rest timer</h2>
+      <ul class="tasks">
+        <li>On a newly completed set, start the exercise's rest time from the saved workout snapshot. Zero means no rest timer.</li>
+        <li>Use one countdown, above the workout controls: exercise name, set number, remaining time, +30s and Skip.</li>
+        <li>Completing another set replaces the previous rest timer. Unchecking the set that started the timer cancels it.</li>
+        <li>Use an end timestamp, not tick counts, so reopening the app shows the right remaining time.</li>
+        <li>At zero, show Rest done and an OK button; never auto-complete the next set. If push is enabled, send one rest-complete notification, with no reminders.</li>
+        <li>Do not start rest after the workout's final set. Finish, discard or disabling auto rest clears the timer and any alert.</li>
+      </ul>
+      <div class="example">Assisted pull-up · Set 2 → Rest 2:00 → Rest done → OK. The set list stays usable while resting.</div>
+    </article>
+    <article style="--color:var(--orange);margin-top:18px">
+      <div class="card-head"><span class="id">F12 · REST ALERT SETTINGS</span><span class="badge">Coded · Physical-device check needed</span></div>
+      <h2>Choose sound, vibration and screen behaviour</h2>
+      <ul class="tasks">
+        <li>Add a Timers section in Profile/settings: Auto rest, Push notifications, Sound, Vibrate and Keep screen on. No repeat/reminder setting.</li>
+        <li>Proposed defaults: Auto rest on; Push notifications off until explicitly enabled and permission granted; Sound off; Vibrate on where supported; Keep screen on off.</li>
+        <li>Provide Test alert. Enable audio from a user tap and show when the browser blocks playback.</li>
+        <li>While the app is active, show Rest done and one enabled sound/vibration cue. Avoid duplicate alerts if the same timer also arrives through push. Nothing repeats.</li>
+        <li>Feature-detect vibration and screen wake lock; show Unavailable instead of an ineffective toggle. Respect device sound/Focus settings.</li>
+        <li>Alert preferences apply to this device; unsupported devices still show the visual Rest done state. Test on physical Android and iPhone devices.</li>
+      </ul>
+      <div class="example">PWA limits: Safari/iPhone does not support the Vibration API. Background pages may be suspended, so sound/vibration at the exact deadline cannot be promised. This is an in-app alert, not a native phone alarm.</div>
+    </article>
+    <article style="--color:var(--yellow);margin-top:18px">
+      <div class="card-head"><span class="id">F13 · PWA BACKGROUND ALERTS</span><span class="badge">Coded · Push setup needed</span></div>
+      <h2>One notification when rest ends</h2>
+      <ul class="tasks">
+        <li>Add an installable PWA manifest, service worker and an explicit Enable notifications action.</li>
+        <li>Use Web Push with a saved deadline and a persistent server job. Send one rest-complete notification to the device that started the rest, when enabled. No reminder jobs or repeating notifications.</li>
+        <li>Replacing, extending, skipping, finishing or discarding a rest cancels or updates its pending notification. Returning to the app keeps an unfinished countdown.</li>
+        <li>Deduplicate the timer event across job retries and push handlers. Do not send a reminder when the notification is ignored or dismissed.</li>
+        <li>Notification text: Rest done · Assisted pull-up · Set 2. Tapping opens that workout; OK acknowledges it and closes the rest alert.</li>
+        <li>iPhone/iPad Web Push requires a Home Screen web app and permission requested from a user action.</li>
+        <li>Delivery and alert behaviour depend on connectivity and the OS. Web Push cannot guarantee an exact-time alarm or continuous ringing until OK.</li>
+      </ul>
+      <div class="example">References: <a href="https://developer.mozilla.org/en-US/docs/Web/API/Vibration_API">Vibration support</a> · <a href="https://developer.mozilla.org/en-US/docs/Web/API/Page_Visibility_API">Background timers</a> · <a href="https://developer.mozilla.org/en-US/docs/Web/Media/Guides/Autoplay">Audio restrictions</a> · <a href="https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/">iOS Web Push</a></div>
+    </article>
+    <article style="--color:var(--blue);margin-top:18px">
+      <div class="card-head"><span class="id">F14 · INSTALLABLE PWA</span><span class="badge">Verified locally</span></div>
+      <h2>Install SocialGym with the S icon</h2>
+      <ul class="tasks">
+        <li>Standalone app manifest with a white S in a black circle; 192px, 512px, maskable and Apple icons.</li>
+        <li>Profile includes install help. On iPhone use Share → Add to Home Screen.</li>
+        <li>Register a service worker for push and the public offline help screen.</li>
+        <li>Do not cache account pages or API responses. Logging and syncing require a connection.</li>
+      </ul>
+      <div class="example">Hosting: app + rest-worker + Postgres. Copy the updated Compose file and add stable VAPID keys to enable push; image updates alone do not create the new worker service.</div>
+    </article>
     <section class="questions" aria-labelledby="open-questions">
       <h2 id="open-questions">Decisions to return to</h2>
       <ul>
@@ -181,6 +244,6 @@
       </ul>
     </section>
   </main>
-  <footer>Phase 1 implementation record · Real Google OAuth verification and deployment remain pending.<br>Keep function IDs stable. Mark a function complete only after its agreed behaviour is implemented and verified. Add new ideas here as the backlog grows.</footer>
+  <footer>Feature record · F10–F14 are implemented locally. API, worker and browser checks passed. Real notification delivery still needs VAPID setup, permission and physical-phone verification.<br>Keep function IDs stable. Mark a function complete only after its agreed behaviour is implemented and verified. Add new ideas here as the backlog grows.</footer>
 </body>
 </html>

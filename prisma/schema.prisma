@@ -22,6 +22,8 @@ model User {
   trainingPlans   TrainingPlan[]
   workoutDraft    WorkoutDraft?
   workouts        LoggedWorkout[]
+  pushDevices     PushDevice[]
+  restTimers      RestTimer[]
 
   @@map("user")
 }
@@ -124,6 +126,7 @@ model WorkoutDraft {
   version Int @default(1)
   startedAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+  restTimers RestTimer[]
 }
 
 model LoggedWorkout {
@@ -138,6 +141,44 @@ model LoggedWorkout {
   dayType String
   exercises Json
   completedAt DateTime @default(now())
+  startedAt DateTime?
+  durationSeconds Int?
 
   @@index([userId, completedAt])
+}
+
+model PushDevice {
+  id String @id
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  endpoint String @unique
+  p256dh String
+  auth String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+}
+
+model RestTimer {
+  id String @id @default(cuid())
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  draftId String
+  draft WorkoutDraft @relation(fields: [draftId], references: [id], onDelete: Cascade)
+  deviceId String?
+  exerciseKey String
+  exerciseName String
+  setIndex Int
+  endsAt DateTime
+  version Int @default(1)
+  createdAt DateTime @default(now())
+  cancelledAt DateTime?
+  acknowledgedAt DateTime?
+  claimedAt DateTime?
+  deliveredAt DateTime?
+  deliveryError String?
+
+  @@index([userId, cancelledAt, acknowledgedAt])
+  @@index([endsAt, claimedAt])
 }

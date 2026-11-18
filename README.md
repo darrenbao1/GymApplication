@@ -20,7 +20,7 @@ Next.js + TypeScript + Tailwind CSS, with Better Auth, Prisma 7 and PostgreSQL 1
 - Past plans are read-only. Old workouts keep the names, units and loads used at the time.
 - Server ownership checks, stale-write rejection and a database rule for one active plan.
 
-**Status:** implemented locally. Real Google sign-in still needs your credentials and a real-account check. No demo-login endpoint exists in the application. This work has not been pushed or deployed; WUD and Cloudflare are not configured.
+**Status:** implemented and verified with local API, worker and browser tests. Google sign-in and Web Push require environment credentials. There is no demo-login endpoint. Apply hosting Compose/environment changes separately from image updates; verify Google login and notification delivery on your deployed origin.
 
 ## Edit the application locally
 
@@ -137,6 +137,38 @@ Draft saves are sent in order. A stale version is rejected rather than overwriti
 
 After editing the Prisma schema, use `npm run db:migrate -- --name descriptive_name` against the source database and commit the migration. Hosting images apply committed migrations before the server starts; migration failure prevents startup. Never run `db push` or `migrate dev` against production. Keep the Prisma CLI, client and adapter on the same version (7.10.1); Better Auth's adapter does not yet support Prisma 8.
 
+## Timers, notifications and PWA
+
+Start workout starts an elapsed clock, including rest time. Finish records the duration in the workout summary and history. Older workouts keep an unknown duration. Checking a set starts that exercise's saved rest time; +30s extends it, Skip cancels it, and OK dismisses Rest done. Zero rest and the final set do not start another countdown.
+
+Profile → Timers controls auto rest, a short in-app sound/vibration cue, screen wake lock and push notifications. Preferences are saved on the current device. A rest sends at most one push to the device that started it, when enabled. There are no reminder notifications.
+
+The hosting Compose file now runs **app + rest-worker + db**. Copy the updated Compose file when upgrading; WUD image updates do not add new services or environment settings. Both app and worker use the same GHCR image, and WUD watches both. PostgreSQL stores the deadline and delivery claim so page suspension and container restarts do not restart the timer or repeat a push.
+
+To enable push, generate one VAPID key pair per environment:
+
+```powershell
+# Source checkout:
+npm run push:keys
+
+# Hosting machine, after pulling the image containing this feature:
+docker compose run --rm --no-deps app node -e "console.log(require('web-push').generateVAPIDKeys())"
+```
+
+Add the generated `publicKey` and `privateKey` to the hosting `.env` as `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY`. Set `VAPID_SUBJECT=mailto:your-real-contact-email`. Keep the key pair stable across deployments; replacing it requires subscribing devices again. The private key is runtime-only. Without valid keys, ordinary workout clocks/rest timers still work and push controls explain that setup is needed.
+
+```powershell
+docker compose pull
+docker compose up -d --wait
+docker compose logs -f rest-worker
+```
+
+For source development, run the worker in a second terminal with `node --env-file=.env.local scripts/rest-worker.mjs`. It uses the same source database and VAPID settings as Next.js.
+
+Open the app over HTTPS (or localhost for desktop testing), then use Profile → Timers → Enable notifications. Install through the browser's Install app option; on iPhone/iPad use Share → Add to Home Screen and enable notifications from the installed app. The app uses the S icon and opens in standalone mode. It caches only the public offline screen and icons: signing in, logging sets and syncing still require a connection.
+
+Phone notification settings control push sound/vibration. Delivery is best effort, and alerts older than a minute are skipped rather than appearing long after a rest. The worker records its claim before sending, so a crash at that moment can miss a notification rather than send it twice. Cancellation is rechecked server-side and again before the service worker shows a notification. End-to-end delivery on physical iPhone/Android devices still needs verification with your deployed HTTPS origin.
+
 ## GitHub Actions → GHCR
 
 Workflow: `.github/workflows/container.yml`.
@@ -150,4 +182,4 @@ Workflow: `.github/workflows/container.yml`.
 
 Publishing uses the exact tested image and also tags `sha-<full-commit>`. The built-in `GITHUB_TOKEN` has package write access only in the publishing job.
 
-WUD labels watch only the selected tag's digest. WUD and Cloudflare remain future setup. Database-image auto-updates are disabled; schema rollback and data recovery need a release-specific backup plan.
+WUD labels watch only the selected tag's digest. The WUD bundle is in `WUD/`; Cloudflare routing is configured on the hosting machine. Database-image auto-updates are disabled; schema rollback and data recovery need a release-specific backup plan.
