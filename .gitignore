@@ -13,3 +13,7 @@ coverage/
 
 # Generated Graphify reports, cache, and extraction chunks
 /graphify-out/
+
+# Local implementation notes and hosting guides
+/docs/
+/documentation/
