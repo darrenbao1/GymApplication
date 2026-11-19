@@ -1,0 +1,111 @@
+name: Container build, test, and optional publish
+
+on:
+  workflow_call:
+    inputs:
+      publish:
+        description: Push the tested local image to GHCR
+        type: boolean
+        default: false
+
+jobs:
+  container:
+    name: Build and test container
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Check out source
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Set up Node for browser tests
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          cache: npm
+
+      - name: Install browser test tools
+        run: npm ci --ignore-scripts --no-fund --no-audit
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Build application image
+        id: build
+        env:
+          SOURCE_URL: ${{ github.server_url }}/${{ github.repository }}
+          REVISION: ${{ github.sha }}
+        run: |
+          docker build --pull \
+            --label "org.opencontainers.image.source=$SOURCE_URL" \
+            --label "org.opencontainers.image.revision=$REVISION" \
+            --tag socialgym:test .
+
+      - name: Container smoke tests
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: npm run test:smoke -- socialgym:test
+
+      - name: API integration tests
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: npm run test:integration -- socialgym:test
+
+      - name: Real browser journeys
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: npm run test:browser -- socialgym:test
+
+      - name: Upload browser test evidence
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: browser-test-results
+          path: .runtime/test-results/
+          include-hidden-files: true
+          retention-days: 7
+          if-no-files-found: ignore
+
+      - name: Log in to GHCR
+        if: ${{ success() && inputs.publish }}
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publish commit tag and environment tag
+        if: ${{ success() && inputs.publish }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPOSITORY: ${{ github.repository }}
+          GH_API_URL: ${{ github.api_url }}
+          IMAGE_OWNER: ${{ github.repository_owner }}
+          BRANCH: ${{ github.ref_name }}
+          REVISION: ${{ github.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          IMAGE="ghcr.io/${IMAGE_OWNER,,}/socialgym"
+          if [[ "$BRANCH" == "main" ]]; then TAG=prod; else TAG=dev; fi
+
+          # Superseded builds must not move an environment tag backwards.
+          HEAD_SHA=$(curl --fail --silent --show-error \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "$GH_API_URL/repos/$GH_REPOSITORY/git/ref/heads/$BRANCH" \
+            | jq -r '.object.sha')
+          if [[ "$HEAD_SHA" != "$REVISION" ]]; then
+            echo "A newer commit exists on $BRANCH; skipping publication." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          docker tag socialgym:test "$IMAGE:sha-$REVISION"
+          docker tag socialgym:test "$IMAGE:$TAG"
+          docker push "$IMAGE:sha-$REVISION"
+          docker push "$IMAGE:$TAG"
+          {
+            echo "### Published tested image"
+            echo "- Environment: \`$IMAGE:$TAG\`"
+            echo "- Commit: \`$IMAGE:sha-$REVISION\`"
+            echo '- Registry reference:'
+            docker inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$IMAGE:$TAG"
+          } >> "$GITHUB_STEP_SUMMARY"
