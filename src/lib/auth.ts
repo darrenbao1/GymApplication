@@ -14,7 +14,9 @@ function createAuth() {
     advanced: { cookiePrefix: authCookiePrefix(config.baseURL) },
     database: prismaAdapter(getDb(), { provider: "postgresql" }),
     emailAndPassword: { enabled: false },
-    socialProviders: config.google ? { google: config.google } : {},
+    socialProviders: config.google
+      ? { google: { ...config.google, overrideUserInfoOnSignIn: true } }
+      : {},
     plugins: [nextCookies()],
   });
 }

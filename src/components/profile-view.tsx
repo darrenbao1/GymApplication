@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
 import { useTraining } from "./training-provider";
@@ -9,12 +10,32 @@ import { Icon } from "./icon";
 import { TimerSettings } from "./timer-settings";
 import { disableDevicePush, useTimerPreferences } from "./timer-preferences";
 
-export function ProfileView() {
+function googleAvatar(image: string | null | undefined) {
+  if (!image) return null;
+  try {
+    const url = new URL(image);
+    if (
+      url.protocol === "https:" &&
+      !url.username &&
+      !url.password &&
+      !url.port &&
+      url.hostname.endsWith(".googleusercontent.com")
+    )
+      return url.href;
+  } catch {
+    // An invalid URL leaves the initials visible.
+  }
+  return null;
+}
+
+export function ProfileView({ image }: { image?: string | null }) {
   const { data, mutate, busy, setError } = useTraining();
   const router = useRouter();
   const { deviceId, setPushEnabled, stopAlert } = useTimerPreferences();
   const [profile, setProfile] = useState(data.profile);
   const [saved, setSaved] = useState(false);
+  const [failedImage, setFailedImage] = useState<string | null>(null);
+  const avatar = googleAvatar(image);
   const dirty = JSON.stringify(profile) !== JSON.stringify(data.profile);
   async function save() {
     try {
@@ -28,7 +49,19 @@ export function ProfileView() {
     <section className="profile-page">
       <header className="flex items-center gap-4 mb-7">
         <span className="avatar">
-          {data.user.name.slice(0, 2).toUpperCase()}
+          {avatar && avatar !== failedImage ? (
+            <Image
+              src={avatar}
+              alt=""
+              width={44}
+              height={44}
+              unoptimized
+              referrerPolicy="no-referrer"
+              onError={() => setFailedImage(avatar)}
+            />
+          ) : (
+            data.user.name.slice(0, 2).toUpperCase()
+          )}
         </span>
         <div className="min-w-0">
           <h1>{data.user.name}</h1>

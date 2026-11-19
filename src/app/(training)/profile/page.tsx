@@ -1,4 +1,7 @@
 import { ProfileView } from "@/components/profile-view";
-export default function ProfilePage() {
-  return <ProfileView />;
+import { getSession } from "@/lib/session";
+
+export default async function ProfilePage() {
+  const session = await getSession();
+  return <ProfileView image={session?.user.image} />;
 }
