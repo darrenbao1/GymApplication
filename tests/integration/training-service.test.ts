@@ -1,14 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import type { PlanDay } from "../src/lib/training-types";
+import type { PlanDay } from "../../src/lib/training-types";
 
 const database = process.env.TRAINING_TEST_DATABASE_URL;
 test("training service: real PostgreSQL ownership, snapshots, concurrency and idempotency", {skip:!database}, async () => {
   // Only the explicitly supplied test connection is used, never the normal app database.
   process.env.DATABASE_URL = database;
-  const { getDb } = await import("../src/lib/db");
-  const { applyTrainingCommand:applyCommand, getTrainingData, TrainingError } = await import("../src/lib/training-service");
+  const { getDb } = await import("../../src/lib/db");
+  const { applyTrainingCommand:applyCommand, getTrainingData, TrainingError } = await import("../../src/lib/training-service");
   const applyTrainingCommand=async(userId:string,input:Record<string,unknown>)=>{
     if (input.action==="start-workout") {
       const state=await getTrainingData(userId);

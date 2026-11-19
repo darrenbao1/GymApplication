@@ -1,2 +1,3 @@
-process.env.PHASE1_BROWSER_TEST = "1";
-await import("./smoke-test.mjs");
+// Compatibility entry point: run all container-backed checks, including browsers.
+import { runTests } from "./run-tests.mjs";
+runTests("all", process.argv[2] ?? "socialgym:test");

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { elapsedSeconds, remainingSeconds, formatDuration } from "../src/lib/timer-display";
+import { elapsedSeconds, remainingSeconds, formatDuration } from "../../src/lib/timer-display";
 
 test("elapsed and rest clocks use deadlines across a suspended page or reload", () => {
   const start = "2026-11-18T10:00:00.000Z";

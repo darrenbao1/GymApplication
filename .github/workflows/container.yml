@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   test:
-    name: Build and smoke test
+    name: Build and test container
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -39,6 +39,7 @@ jobs:
         run: npx playwright install --with-deps chromium
 
       - name: Build application image
+        id: build
         env:
           SOURCE_URL: ${{ github.server_url }}/${{ github.repository }}
           REVISION: ${{ github.sha }}
@@ -48,8 +49,27 @@ jobs:
             --label "org.opencontainers.image.revision=$REVISION" \
             --tag socialgym:test .
 
-      - name: Test API and real browser flows
-        run: node scripts/run-browser-tests.mjs socialgym:test
+      - name: Container smoke tests
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: npm run test:smoke -- socialgym:test
+
+      - name: API integration tests
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: npm run test:integration -- socialgym:test
+
+      - name: Real browser journeys
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: npm run test:browser -- socialgym:test
+
+      - name: Upload browser test evidence
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: browser-test-results
+          path: .runtime/test-results/
+          include-hidden-files: true
+          retention-days: 7
+          if-no-files-found: ignore
 
       - name: Save the tested image
         if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop')

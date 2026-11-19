@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { dayLabel, stepLoad, nextLoad, formatLoad, lastSet } from "../src/lib/training-utils";
-import type { LoggedWorkout } from "../src/lib/training-types";
+import { dayLabel, stepLoad, nextLoad, formatLoad, lastSet } from "../../src/lib/training-utils";
+import type { LoggedWorkout } from "../../src/lib/training-types";
 
 test("only a seven-day split gets weekday names", () => {
   assert.equal(dayLabel(7, 0), "Monday");

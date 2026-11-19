@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { exerciseSessions, chartSeries, exerciseRecords, newExerciseRecords } from "../src/lib/exercise-history";
-import type { LoggedWorkout } from "../src/lib/training-types";
+import { exerciseSessions, chartSeries, exerciseRecords, newExerciseRecords } from "../../src/lib/exercise-history";
+import type { LoggedWorkout } from "../../src/lib/training-types";
 
 const target={exerciseId:"bench",name:"Bench",unit:"kg" as const,kind:"resistance" as const};
 function log(id:string,date:string,sets:{load:number;reps:number}[],patch:Record<string,unknown>={}):LoggedWorkout {

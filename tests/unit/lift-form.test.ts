@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseLiftFields } from "../src/lib/lift-form";
+import { parseLiftFields } from "../../src/lib/lift-form";
 
 const valid={step:"2.5",sets:"3",reps:"8",load:"0",rest:"120"};
 test("every numeric field is required; explicitly entered zero load/rest is valid",()=>{

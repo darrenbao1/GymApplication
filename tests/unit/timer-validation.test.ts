@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createECDH, randomBytes } from "node:crypto";
-import { finishTiming, validateTimerEvent } from "../src/lib/timer-validation";
-import { readPushConfig, validatePushSubscription } from "../src/lib/push-validation";
+import { finishTiming, validateTimerEvent } from "../../src/lib/timer-validation";
+import { readPushConfig, validatePushSubscription } from "../../src/lib/push-validation";
 
 test("finish duration includes rests and uses the first finish timestamp", () => {
   const started = new Date("2026-11-18T10:00:00.000Z"), now = new Date("2026-11-18T10:30:10.000Z");

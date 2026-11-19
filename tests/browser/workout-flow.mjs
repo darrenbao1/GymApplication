@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 
 // This suite receives a session seeded into the disposable test database by the
-// smoke harness. There is no corresponding login bypass in the application.
+// test environment. There is no corresponding login bypass in the application.
 export async function runBrowserTests({ base, cookie, origin }) {
   const browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL || (process.platform === "win32" ? "msedge" : undefined), headless: true });
   const errors = [];

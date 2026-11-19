@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { authCookiePrefix, readAuthConfig } from "../src/lib/auth-config";
+import { authCookiePrefix, readAuthConfig } from "../../src/lib/auth-config";
 
 const valid = {
   DATABASE_URL: "postgresql://user:pass@localhost:5432/socialgym",

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { planStartTarget, loggedLiftKeys, nextSetTarget } from "../src/lib/routine-overview";
+import { planStartTarget, loggedLiftKeys, nextSetTarget } from "../../src/lib/routine-overview";
 
 test("main Plan target follows the cycle, not the expanded day",()=>{
   const slots=[{dayIndex:0,status:"completed"},{dayIndex:1,status:"pending",scheduledOn:null}];

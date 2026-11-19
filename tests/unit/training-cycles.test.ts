@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { cycleDays, suggestWorkout, localDate, nextCycleStart, sessionsInRange, weeksOnPlan } from "../src/lib/training-cycles";
-import type { PlanDay } from "../src/lib/training-types";
+import { cycleDays, suggestWorkout, localDate, nextCycleStart, sessionsInRange, weeksOnPlan } from "../../src/lib/training-cycles";
+import type { PlanDay } from "../../src/lib/training-types";
 
 const days = ["Push","Pull","Upper","Rest","Legs","Upper","Rest"].map((type, i) => ({id:`slot-${i}`,type,exercises:type==="Rest"?[]:[{key:`lift-${i}`}]})) as PlanDay[];
 const wed = new Date("2026-11-18T10:00:00Z"), sat = new Date("2026-11-21T10:00:00Z");

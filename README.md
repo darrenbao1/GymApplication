@@ -105,20 +105,37 @@ Back up PostgreSQL before schema changes. Do not use `docker compose down -v` fo
 npm test
 npm run lint
 npm run typecheck
-npm run build
-docker build -t socialgym:phase1-test .
-node scripts/smoke-test.mjs socialgym:phase1-test
-npm run test:e2e -- socialgym:phase1-test
+docker build -t socialgym:test .
+npm run test:smoke -- socialgym:test
+npm run test:integration -- socialgym:test
+npm run test:browser -- socialgym:test
+# Or run all three container-backed groups:
+npm run test:container -- socialgym:test
 ```
 
-- Unit tests cover settings, day labels, steps and validation.
-- The smoke suite creates disposable PostgreSQL/app containers, applies migrations, and tests the real HTTP API: sessions, ownership, drafts, logs, stale writes, active-plan races and restart persistence.
-- Browser tests use temporary signed sessions created only inside that test database. They do not test Google's consent screen or add an app login bypass.
-- Windows browser tests use installed Microsoft Edge. On Linux, first run `npx playwright install --with-deps chromium`.
-- Browser screenshots are written to `.runtime/test-results/` (ignored by Git).
-- Existing hosting containers and data are outside the test fixture.
+Tests are organized by responsibility:
 
-`tests/training-service.test.ts` also supports an explicit `TRAINING_TEST_DATABASE_URL`; it skips without that variable. Never point it at a hosting database.
+- `tests/unit/`: fast logic, validation, settings and service-worker checks. `npm test` runs these without Docker. The Dockerfile also runs them, lint and the application build.
+- `tests/integration/`: real HTTP API checks for authentication, profiles, privacy, plans/workouts, cycles, timers and push delivery.
+- `tests/browser/`: real browser journeys for the workout flow, cycles and exercise history.
+- `tests/smoke/`: packaged application startup, migrations, non-root runtime, readiness and worker heartbeat.
+- `tests/helpers/`: disposable Docker/PostgreSQL environment, sessions, API client and training fixtures.
+
+Node's test runner reports named suites and scenarios with assertion details and stack traces. Independent suites continue after another suite fails; a failed step within a stateful journey stops that journey. Each container suite owns its temporary database, app and network. Tests within a suite and container suites run sequentially to avoid schema/restart races and excessive resource use. No hosting containers or data are used.
+
+To run one file or filter a named test:
+
+```powershell
+# TEST_IMAGE defaults to socialgym:test
+node --import tsx --test --test-reporter=spec tests/integration/auth.test.mjs
+node --import tsx --test --test-name-pattern="forged" tests/integration/auth.test.mjs
+```
+
+Browser tests use temporary signed sessions created only inside the test database. They do not test Google's consent screen or add an application login bypass. Windows uses installed Microsoft Edge. On Linux, first run `npx playwright install --with-deps chromium`. Browser screenshots are written to `.runtime/test-results/` (ignored by Git), and CI uploads that folder even when tests fail.
+
+The optional `tests/integration/training-service.test.ts` requires an explicit `TRAINING_TEST_DATABASE_URL` pointing to a migrated, disposable test database; it skips without that variable. Never point it at a hosting database. Container-backed HTTP tests run without this variable.
+
+The existing `npm run test:e2e -- IMAGE` command still runs all container-backed groups. `node scripts/smoke-test.mjs IMAGE` remains a compatibility command for smoke plus API integration checks. No phase flags are needed.
 
 Maintenance: the production-dependency audit is clean. The lint tooling has a dev-only `picomatch` advisory (`GHSA-fc5q-39xc-vjpf`) awaiting an upstream patch; do not use a forced dependency downgrade to clear it.
 

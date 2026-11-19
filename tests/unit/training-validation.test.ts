@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { validateProfile, validatePlan, validateDraftRows } from "../src/lib/training-validation";
+import { validateProfile, validatePlan, validateDraftRows } from "../../src/lib/training-validation";
 
 const exercise = { key: "row-1", exerciseId: "bench", name: "Ignored client name", group: "Ignored", unit: "kg", step: 2.5, sets: 3, reps: 8, load: 55, kind: "resistance", rest: 120 };
 test("profile accepts decimal steps, rejects bad units and nonfinite numbers", () => {
