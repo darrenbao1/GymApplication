@@ -1,2 +1,4 @@
 import { ProfileView } from "@/components/profile-view";
-export default function ProfilePage() { return <ProfileView />; }
+export default function ProfilePage() {
+  return <ProfileView />;
+}

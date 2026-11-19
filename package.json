@@ -10,6 +10,8 @@
     "build": "prisma generate && next build",
     "start": "next start",
     "lint": "eslint .",
+    "format": "prettier --write src tests scripts public",
+    "format:check": "prettier --check src tests scripts public",
     "typecheck": "prisma generate && tsc --noEmit",
     "test": "node --import tsx --test tests/unit/*.test.ts",
     "db:generate": "prisma generate",
@@ -46,6 +48,7 @@
     "@types/web-push": "3.6.4",
     "eslint": "^9.0.0",
     "eslint-config-next": "16.4.6",
+    "prettier": "3.10.1",
     "tailwindcss": "4.3.5",
     "tsx": "^4.0.0",
     "typescript": "^5.0.0"

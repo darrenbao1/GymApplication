@@ -12,8 +12,14 @@ export async function GET() {
     await db.trainingCycle.findFirst({ select: { id: true } });
     await db.restTimer.findFirst({ select: { id: true } });
     await db.pushDevice.findFirst({ select: { id: true } });
-    return Response.json({ status: "ready" }, { headers: { "Cache-Control": "no-store" } });
+    return Response.json(
+      { status: "ready" },
+      { headers: { "Cache-Control": "no-store" } },
+    );
   } catch {
-    return Response.json({ status: "unavailable" }, { status: 503, headers: { "Cache-Control": "no-store" } });
+    return Response.json(
+      { status: "unavailable" },
+      { status: 503, headers: { "Cache-Control": "no-store" } },
+    );
   }
 }

@@ -22,5 +22,5 @@ function createAuth() {
 let instance: ReturnType<typeof createAuth> | undefined;
 // Lazy initialization keeps builds independent of runtime secrets/database access.
 export function getAuth() {
-  return instance ??= createAuth();
+  return (instance ??= createAuth());
 }

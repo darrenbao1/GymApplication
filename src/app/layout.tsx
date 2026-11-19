@@ -9,12 +9,29 @@ export const metadata: Metadata = {
   description: "A place to track your lifts.",
   applicationName: "GymTracker",
   manifest: "/manifest.webmanifest",
-  appleWebApp: { capable: true, title: "GymTracker", statusBarStyle: "default" },
-  icons: { icon: "/icons/gt-blue.svg", apple: "/icons/gt-blue-apple-touch-icon.png" },
+  appleWebApp: {
+    capable: true,
+    title: "GymTracker",
+    statusBarStyle: "default",
+  },
+  icons: {
+    icon: "/icons/gt-blue.svg",
+    apple: "/icons/gt-blue-apple-touch-icon.png",
+  },
 };
 
 export const viewport: Viewport = { themeColor: "#f7f9fc" };
 
-export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <html lang="en"><body className="antialiased"><TimerPreferencesProvider><PwaSetup>{children}</PwaSetup></TimerPreferencesProvider></body></html>;
+export default function RootLayout({
+  children,
+}: Readonly<{ children: React.ReactNode }>) {
+  return (
+    <html lang="en">
+      <body className="antialiased">
+        <TimerPreferencesProvider>
+          <PwaSetup>{children}</PwaSetup>
+        </TimerPreferencesProvider>
+      </body>
+    </html>
+  );
 }

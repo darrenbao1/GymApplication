@@ -7,10 +7,16 @@ export function containerSuite(name, register) {
   describe(name, { concurrency: false }, () => {
     const environment = createTestEnvironment();
     before(async () => {
-      try { await environment.start(); }
-      catch (error) { environment.logs(); throw error; }
+      try {
+        await environment.start();
+      } catch (error) {
+        environment.logs();
+        throw error;
+      }
     });
-    afterEach(context => { if (!context.passed) environment.logs(); });
+    afterEach((context) => {
+      if (!context.passed) environment.logs();
+    });
     after(() => environment.stop());
     register(environment);
   });
