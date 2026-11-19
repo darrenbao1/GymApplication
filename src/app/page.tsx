@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Brand } from "@/components/brand";
 import { Icon } from "@/components/icon";
+import { LandingProgress } from "@/components/landing-progress";
 
 export default function Home() {
   return (
@@ -87,6 +88,7 @@ export default function Home() {
             </div>
           ))}
         </section>
+        <LandingProgress />
       </main>
     </>
   );
