@@ -10,3 +10,6 @@ node_modules/
 src/generated/
 *.tsbuildinfo
 coverage/
+
+# Generated Graphify reports, cache, and extraction chunks
+/graphify-out/
