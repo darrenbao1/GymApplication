@@ -9,8 +9,8 @@ export default function manifest(): MetadataRoute.Manifest {
     start_url: "/workout",
     scope: "/",
     display: "standalone",
-    background_color: "#f7f9fc",
-    theme_color: "#f7f9fc",
+    background_color: "#f4f6ff",
+    theme_color: "#f4f6ff",
     icons: [
       {
         src: "/icons/gt-blue-192.png",

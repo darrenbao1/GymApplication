@@ -1,7 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import { PwaSetup } from "@/components/pwa-setup";
 import { TimerPreferencesProvider } from "@/components/timer-preferences";
-import "@fontsource-variable/inter/wght.css";
+import "@fontsource-variable/instrument-sans/wght.css";
+import "@fontsource-variable/space-grotesk/wght.css";
+import "@fontsource/space-mono/latin-700.css";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -20,7 +22,7 @@ export const metadata: Metadata = {
   },
 };
 
-export const viewport: Viewport = { themeColor: "#f7f9fc" };
+export const viewport: Viewport = { themeColor: "#f4f6ff" };
 
 export default function RootLayout({
   children,

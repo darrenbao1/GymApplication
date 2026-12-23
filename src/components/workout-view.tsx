@@ -28,7 +28,7 @@ export function WorkoutView() {
   const plan = data.activePlan;
   const records = finished ? newExerciseRecords(finished, data.workouts) : [];
   return (
-    <section className="page-narrow">
+    <section className={data.draft ? "workout-active" : "page-narrow"}>
       <header className="page-head">
         <div>
           <h1>Workout</h1>
@@ -417,230 +417,234 @@ function WorkoutSession({
   }
   return (
     <>
-      <div className="section-head">
-        <div>
-          <h2>{initial.dayType}</h2>
-          <p>
-            {initial.dayLabel} · {initial.planName}
-          </p>
-          <p className="hint">Started {dateLabel(initial.startedAt)}</p>
-        </div>
-        <div className="workout-session-tools">
-          <WorkoutClock startedAt={initial.startedAt} />
-          <button className="text-button" onClick={() => setDiscard(true)}>
-            Discard
-          </button>
-        </div>
-      </div>
-      <div className="draft-status" role="status">
-        {saveError ? (
-          <>
-            <span className="error">Not saved</span>
-            <button
-              className="text-button"
-              onClick={() => void flush().catch(() => {})}
-            >
-              Retry
+      <div className="session-heading">
+        <div className="section-head">
+          <div>
+            <h2>{initial.dayType}</h2>
+            <p>
+              {initial.dayLabel} · {initial.planName}
+            </p>
+            <p className="hint">Started {dateLabel(initial.startedAt)}</p>
+          </div>
+          <div className="workout-session-tools">
+            <WorkoutClock startedAt={initial.startedAt} />
+            <button className="text-button" onClick={() => setDiscard(true)}>
+              Discard
             </button>
-            <button className="text-button" onClick={() => location.reload()}>
-              Reload
-            </button>
-          </>
-        ) : (
-          <>
-            <Icon name={saving ? "history" : "check"} />
-            {saving ? "Saving sets…" : "Draft saved"}
-          </>
-        )}
+          </div>
+        </div>
+        <div className="draft-status" role="status">
+          {saveError ? (
+            <>
+              <span className="error">Not saved</span>
+              <button
+                className="text-button"
+                onClick={() => void flush().catch(() => {})}
+              >
+                Retry
+              </button>
+              <button className="text-button" onClick={() => location.reload()}>
+                Reload
+              </button>
+            </>
+          ) : (
+            <>
+              <Icon name={saving ? "history" : "check"} />
+              {saving ? "Saving sets…" : "Draft saved"}
+            </>
+          )}
+        </div>
       </div>
       {saveError && (
         <p className="error mb-4" role="alert">
           {saveError}
         </p>
       )}
-      {exercises.map((e, ei) => (
-        <section className="panel log-card" key={e.key}>
-          <header>
-            <div className="min-w-0">
-              <h3>{e.name}</h3>
-              <ExerciseHistoryLink
-                exercise={e}
-                workouts={data.workouts}
-                onOpen={() => void openHistory(e)}
-              />
-            </div>
-            <span className="tag">
-              {e.step} {e.unit === "level" ? "level step" : e.unit}
-            </span>
-          </header>
-          <div className="set-table">
-            <div className="set-row labels">
-              <span>Set</span>
-              <span>
-                {e.unit === "level"
-                  ? "Level"
-                  : `${e.kind === "assistance" ? "Support" : "Weight"} · ${e.unit}`}
-              </span>
-              <span>Reps</span>
-              <span>Done</span>
-            </div>
-            {e.sets.map((s, si) => (
-              <div
-                ref={(node) => {
-                  const key = `${e.key}:${si}`;
-                  if (node) setRows.current.set(key, node);
-                  else setRows.current.delete(key);
-                }}
-                data-set-key={`${e.key}:${si}`}
-                className={`set-row ${s.done ? "checked" : ""} ${nextSet?.key === e.key && nextSet.setIndex === si ? "next-set" : ""}`}
-                key={si}
-              >
-                <span className="set-number">{si + 1}</span>
-                <div className="load-input">
-                  <button
-                    aria-label={`Decrease ${e.name} set ${si + 1} ${e.unit === "level" ? "level" : "weight"}`}
-                    onClick={() =>
-                      setValue(ei, si, "load", stepLoad(s.load, e.step, -1))
-                    }
-                  >
-                    −
-                  </button>
-                  <input
-                    aria-label={`${e.name} set ${si + 1} ${e.unit === "level" ? "level" : `weight in ${e.unit}`}`}
-                    type="number"
-                    inputMode={e.unit === "level" ? "numeric" : "decimal"}
-                    min="0"
-                    max="100000"
-                    step={e.unit === "level" ? 1 : 0.01}
-                    value={s.load}
-                    onChange={(event) =>
-                      setValue(
-                        ei,
-                        si,
-                        "load",
-                        Math.max(
-                          0,
-                          Math.min(
-                            100000,
-                            e.unit === "level"
-                              ? Math.round(Number(event.target.value) || 0)
-                              : Math.round(
-                                  (Number(event.target.value) || 0) * 100,
-                                ) / 100,
-                          ),
-                        ),
-                      )
-                    }
-                  />
-                  <button
-                    aria-label={`Increase ${e.name} set ${si + 1} ${e.unit === "level" ? "level" : "weight"}`}
-                    onClick={() =>
-                      setValue(ei, si, "load", stepLoad(s.load, e.step, 1))
-                    }
-                  >
-                    +
-                  </button>
-                </div>
-                <div className="load-input reps-input">
-                  <button
-                    type="button"
-                    aria-label={`Decrease ${e.name} set ${si + 1} reps`}
-                    disabled={s.reps <= 1}
-                    onClick={() =>
-                      setValue(ei, si, "reps", Math.max(1, s.reps - 1))
-                    }
-                  >
-                    −
-                  </button>
-                  <input
-                    className="reps"
-                    aria-label={`${e.name} set ${si + 1} reps`}
-                    type="number"
-                    inputMode="numeric"
-                    min="1"
-                    max="999"
-                    step="1"
-                    value={s.reps}
-                    onChange={(event) =>
-                      setValue(
-                        ei,
-                        si,
-                        "reps",
-                        Math.max(
-                          1,
-                          Math.min(
-                            999,
-                            Math.round(Number(event.target.value) || 1),
-                          ),
-                        ),
-                      )
-                    }
-                  />
-                  <button
-                    type="button"
-                    aria-label={`Increase ${e.name} set ${si + 1} reps`}
-                    disabled={s.reps >= 999}
-                    onClick={() =>
-                      setValue(ei, si, "reps", Math.min(999, s.reps + 1))
-                    }
-                  >
-                    +
-                  </button>
-                </div>
-                <button
-                  className={`set-check ${s.done ? "complete" : ""}`}
-                  aria-pressed={s.done}
-                  aria-label={`${s.done ? "Unmark" : "Complete"} ${e.name} set ${si + 1}`}
-                  onClick={() => setValue(ei, si, "done", !s.done)}
-                >
-                  <Icon name="check" />
-                </button>
+      <div className="log-grid">
+        {exercises.map((e, ei) => (
+          <section className="panel log-card" key={e.key}>
+            <header>
+              <div className="min-w-0">
+                <h3>{e.name}</h3>
+                <ExerciseHistoryLink
+                  exercise={e}
+                  workouts={data.workouts}
+                  onOpen={() => void openHistory(e)}
+                />
               </div>
-            ))}
-            <div className="flex items-center justify-between pt-3">
-              <button
-                className="text-button"
-                disabled={e.sets.length >= 30}
-                onClick={() =>
-                  update(
-                    items.current.map((old, i) =>
-                      i === ei
-                        ? {
-                            ...old,
-                            sets: [
-                              ...old.sets,
-                              { ...old.sets.at(-1)!, done: false },
-                            ],
-                          }
-                        : old,
-                    ),
-                  )
-                }
-              >
-                <Icon name="plus" />
-                Add set
-              </button>
-              {e.sets.length > 1 && !e.sets.at(-1)!.done && (
+              <span className="tag">
+                {e.step} {e.unit === "level" ? "level step" : e.unit}
+              </span>
+            </header>
+            <div className="set-table">
+              <div className="set-row labels">
+                <span>Set</span>
+                <span>
+                  {e.unit === "level"
+                    ? "Level"
+                    : `${e.kind === "assistance" ? "Support" : "Weight"} · ${e.unit}`}
+                </span>
+                <span>Reps</span>
+                <span>Done</span>
+              </div>
+              {e.sets.map((s, si) => (
+                <div
+                  ref={(node) => {
+                    const key = `${e.key}:${si}`;
+                    if (node) setRows.current.set(key, node);
+                    else setRows.current.delete(key);
+                  }}
+                  data-set-key={`${e.key}:${si}`}
+                  className={`set-row ${s.done ? "checked" : ""} ${nextSet?.key === e.key && nextSet.setIndex === si ? "next-set" : ""}`}
+                  key={si}
+                >
+                  <span className="set-number">{si + 1}</span>
+                  <div className="load-input">
+                    <button
+                      aria-label={`Decrease ${e.name} set ${si + 1} ${e.unit === "level" ? "level" : "weight"}`}
+                      onClick={() =>
+                        setValue(ei, si, "load", stepLoad(s.load, e.step, -1))
+                      }
+                    >
+                      −
+                    </button>
+                    <input
+                      aria-label={`${e.name} set ${si + 1} ${e.unit === "level" ? "level" : `weight in ${e.unit}`}`}
+                      type="number"
+                      inputMode={e.unit === "level" ? "numeric" : "decimal"}
+                      min="0"
+                      max="100000"
+                      step={e.unit === "level" ? 1 : 0.01}
+                      value={s.load}
+                      onChange={(event) =>
+                        setValue(
+                          ei,
+                          si,
+                          "load",
+                          Math.max(
+                            0,
+                            Math.min(
+                              100000,
+                              e.unit === "level"
+                                ? Math.round(Number(event.target.value) || 0)
+                                : Math.round(
+                                    (Number(event.target.value) || 0) * 100,
+                                  ) / 100,
+                            ),
+                          ),
+                        )
+                      }
+                    />
+                    <button
+                      aria-label={`Increase ${e.name} set ${si + 1} ${e.unit === "level" ? "level" : "weight"}`}
+                      onClick={() =>
+                        setValue(ei, si, "load", stepLoad(s.load, e.step, 1))
+                      }
+                    >
+                      +
+                    </button>
+                  </div>
+                  <div className="load-input reps-input">
+                    <button
+                      type="button"
+                      aria-label={`Decrease ${e.name} set ${si + 1} reps`}
+                      disabled={s.reps <= 1}
+                      onClick={() =>
+                        setValue(ei, si, "reps", Math.max(1, s.reps - 1))
+                      }
+                    >
+                      −
+                    </button>
+                    <input
+                      className="reps"
+                      aria-label={`${e.name} set ${si + 1} reps`}
+                      type="number"
+                      inputMode="numeric"
+                      min="1"
+                      max="999"
+                      step="1"
+                      value={s.reps}
+                      onChange={(event) =>
+                        setValue(
+                          ei,
+                          si,
+                          "reps",
+                          Math.max(
+                            1,
+                            Math.min(
+                              999,
+                              Math.round(Number(event.target.value) || 1),
+                            ),
+                          ),
+                        )
+                      }
+                    />
+                    <button
+                      type="button"
+                      aria-label={`Increase ${e.name} set ${si + 1} reps`}
+                      disabled={s.reps >= 999}
+                      onClick={() =>
+                        setValue(ei, si, "reps", Math.min(999, s.reps + 1))
+                      }
+                    >
+                      +
+                    </button>
+                  </div>
+                  <button
+                    className={`set-check ${s.done ? "complete" : ""}`}
+                    aria-pressed={s.done}
+                    aria-label={`${s.done ? "Unmark" : "Complete"} ${e.name} set ${si + 1}`}
+                    onClick={() => setValue(ei, si, "done", !s.done)}
+                  >
+                    <Icon name="check" />
+                  </button>
+                </div>
+              ))}
+              <div className="flex items-center justify-between pt-3">
                 <button
-                  className="icon-btn small-icon"
-                  aria-label={`Remove last set of ${e.name}`}
+                  className="text-button"
+                  disabled={e.sets.length >= 30}
                   onClick={() =>
                     update(
                       items.current.map((old, i) =>
                         i === ei
-                          ? { ...old, sets: old.sets.slice(0, -1) }
+                          ? {
+                              ...old,
+                              sets: [
+                                ...old.sets,
+                                { ...old.sets.at(-1)!, done: false },
+                              ],
+                            }
                           : old,
                       ),
                     )
                   }
                 >
-                  <Icon name="close" />
+                  <Icon name="plus" />
+                  Add set
                 </button>
-              )}
+                {e.sets.length > 1 && !e.sets.at(-1)!.done && (
+                  <button
+                    className="icon-btn small-icon"
+                    aria-label={`Remove last set of ${e.name}`}
+                    onClick={() =>
+                      update(
+                        items.current.map((old, i) =>
+                          i === ei
+                            ? { ...old, sets: old.sets.slice(0, -1) }
+                            : old,
+                        ),
+                      )
+                    }
+                  >
+                    <Icon name="close" />
+                  </button>
+                )}
+              </div>
             </div>
-          </div>
-        </section>
-      ))}
+          </section>
+        ))}
+      </div>
       <div className="session-bar">
         <span className="text-xs">
           {done} / {total} sets
@@ -672,7 +676,7 @@ function WorkoutSession({
                 Keep going
               </button>
               <button
-                className="btn primary"
+                className="btn primary danger"
                 disabled={busy}
                 onClick={() => void discardWorkout()}
               >

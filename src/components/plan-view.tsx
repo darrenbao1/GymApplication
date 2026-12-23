@@ -22,8 +22,8 @@ export function PlanView() {
   const plan = data.activePlan;
   if (!plan)
     return (
-      <section className="page-narrow">
-        <div className="page-head">
+      <section className="plan-page">
+        <div className="page-head track-band">
           <h1>My plan</h1>
         </div>
         <div className="empty">
@@ -109,208 +109,220 @@ export function PlanView() {
     cycle?.days.filter((d) => d.status === "completed").length || 0;
   return (
     <section className="plan-page routine-page">
-      <div className="plan-top">
-        <div>
-          <p className="muted text-xs">Your routine</p>
-          <h1 className="mt-2">{plan.name}</h1>
+      <header className="track-band">
+        <div className="plan-top">
+          <div>
+            <p className="muted text-xs">Your routine</p>
+            <h1 className="mt-2">{plan.name}</h1>
+          </div>
+          <button
+            className="icon-btn"
+            aria-label="Plan options"
+            onClick={() => setMenu(true)}
+          >
+            <Icon name="more" />
+          </button>
         </div>
-        <button
-          className="icon-btn"
-          aria-label="Plan options"
-          onClick={() => setMenu(true)}
-        >
-          <Icon name="more" />
-        </button>
-      </div>
-      <div className="meta-pills">
-        <span className="tag black">
-          {cycle ? `Cycle ${cycle.number}` : "Preparing cycle…"}
-        </span>
-        <span className="tag">{plan.count} days</span>
-        <span className="tag">
-          <Icon name="check" />
-          {completed} done
-        </span>
-        <span className="sr-only">1 active plan</span>
-      </div>
-      <div className="routine-days" aria-label="Routine days">
-        {plan.days.map((day, index) => {
-          const slot = cycle?.days.find((d) => d.dayIndex === index);
-          const logged =
-            cycle && slot
-              ? loggedLiftKeys(data.workouts, cycle.id, slot.id)
-              : new Set<string>();
-          const current =
-            data.draft?.planId === plan.id && data.draft.dayIndex === index;
-          const next = target.dayIndex === index;
-          const status = current
-            ? "In progress"
-            : slot?.status === "completed"
-              ? "Done"
-              : slot?.status === "skipped"
-                ? "Skipped"
-                : !day.exercises.length
-                  ? "Rest"
-                  : next
-                    ? "Next"
-                    : slot?.status === "outside"
-                      ? "Before start"
-                      : "Planned";
-          const open = expanded === index;
-          return (
-            <article
-              key={day.id || index}
-              className={`routine-day ${next ? "is-next" : ""} ${slot?.status === "completed" ? "is-done" : ""}`}
-              data-testid={`routine-day-${index}`}
-              data-next={next ? "true" : "false"}
-            >
-              <button
-                className="routine-day-toggle"
-                aria-expanded={open}
-                aria-controls={`routine-details-${index}`}
-                onClick={() => setExpanded(open ? null : index)}
+        <div className="meta-pills">
+          <span className="tag black">
+            {cycle ? `Cycle ${cycle.number}` : "Preparing cycle…"}
+          </span>
+          <span className="tag">{plan.count} days</span>
+          <span className="tag">
+            <Icon name="check" />
+            {completed} done
+          </span>
+          <span className="sr-only">1 active plan</span>
+        </div>
+      </header>
+      <div
+        className="routine-layout"
+        style={{ "--sidebar-rows": plan.count + 2 } as React.CSSProperties}
+      >
+        <div className="routine-days" aria-label="Routine days">
+          {plan.days.map((day, index) => {
+            const slot = cycle?.days.find((d) => d.dayIndex === index);
+            const logged =
+              cycle && slot
+                ? loggedLiftKeys(data.workouts, cycle.id, slot.id)
+                : new Set<string>();
+            const current =
+              data.draft?.planId === plan.id && data.draft.dayIndex === index;
+            const next = target.dayIndex === index;
+            const status = current
+              ? "In progress"
+              : slot?.status === "completed"
+                ? "Done"
+                : slot?.status === "skipped"
+                  ? "Skipped"
+                  : !day.exercises.length
+                    ? "Rest"
+                    : next
+                      ? "Next"
+                      : slot?.status === "outside"
+                        ? "Before start"
+                        : "Planned";
+            const open = expanded === index;
+            return (
+              <article
+                key={day.id || index}
+                className={`routine-day ${next ? "is-next" : ""} ${slot?.status === "completed" ? "is-done" : ""}`}
+                data-testid={`routine-day-${index}`}
+                data-next={next ? "true" : "false"}
               >
-                <span className="routine-day-name">
-                  {dayLabel(plan.count, index)}
-                </span>
-                <span className="routine-day-info">
-                  <strong>{day.type}</strong>
-                  <small>
-                    {day.exercises.length
-                      ? `${logged.size ? `${day.exercises.filter((e) => logged.has(e.key)).length} / ` : ""}${day.exercises.length} lifts${logged.size ? " logged" : ""}`
-                      : "Recovery"}
-                  </small>
-                </span>
-                <span className={`tag ${next ? "black" : ""}`}>
-                  {status === "Done" && <Icon name="check" />}
-                  {status}
-                </span>
-                <Icon name="arrow" />
-              </button>
-              {open && (
-                <div
-                  className="routine-details"
-                  id={`routine-details-${index}`}
+                <button
+                  className="routine-day-toggle"
+                  aria-expanded={open}
+                  aria-controls={`routine-details-${index}`}
+                  onClick={() => setExpanded(open ? null : index)}
                 >
-                  <div className="section-head">
-                    <p className="hint">
-                      {day.exercises.reduce((n, e) => n + e.sets, 0)} sets
-                    </p>
-                    <button
-                      className="icon-btn"
-                      aria-label="Edit this day"
-                      onClick={() => edit(index)}
-                    >
-                      <Icon name="edit" />
-                    </button>
-                  </div>
-                  {day.exercises.length ? (
-                    <>
-                      <div className="routine-lifts">
-                        {day.exercises.map((e, i) => {
-                          const loggedExercise = data.workouts
-                            .find(
-                              (w) =>
-                                w.cycleId === cycle?.id &&
-                                w.cycleDayId === slot?.id &&
-                                w.exercises.some((l) => l.key === e.key),
-                            )
-                            ?.exercises.find((l) => l.key === e.key);
-                          return (
-                            <div
-                              className={`routine-lift ${logged.has(e.key) ? "is-logged" : ""}`}
-                              key={e.key}
-                            >
-                              {loggedExercise && (
-                                <p className="lift-logged">
-                                  <Icon name="check" />
-                                  {loggedExercise.sets.length} sets logged this
-                                  cycle
-                                </p>
-                              )}
-                              <LiftCard
-                                exercise={e}
-                                index={i}
-                                last={lastSet(data.workouts, e.name, e.unit)}
-                                onEdit={() => edit(index)}
-                                disabled={busy || Boolean(data.draft)}
-                                onAdjust={(direction) =>
-                                  void adjust(index, i, direction)
-                                }
-                              />
-                            </div>
-                          );
-                        })}
+                  <span className="routine-day-name">
+                    {dayLabel(plan.count, index)}
+                  </span>
+                  <span className="routine-day-info">
+                    <strong>{day.type}</strong>
+                    <small>
+                      {day.exercises.length
+                        ? `${logged.size ? `${day.exercises.filter((e) => logged.has(e.key)).length} / ` : ""}${day.exercises.length} lifts${logged.size ? " logged" : ""}`
+                        : "Recovery"}
+                    </small>
+                  </span>
+                  <span className={`tag ${next ? "black" : ""}`}>
+                    {status === "Done" && <Icon name="check" />}
+                    {status}
+                  </span>
+                  <Icon name="arrow" />
+                </button>
+                {open && (
+                  <div
+                    className="routine-details"
+                    id={`routine-details-${index}`}
+                  >
+                    <div className="section-head">
+                      <div>
+                        <h2 className="day-title">
+                          {dayLabel(plan.count, index)} · {day.type}
+                        </h2>
+                        <p className="hint">
+                          {day.exercises.reduce((n, e) => n + e.sets, 0)} sets
+                        </p>
                       </div>
                       <button
-                        className="btn full mt-4"
-                        aria-label={`Start ${dayLabel(plan.count, index)} ${day.type}`}
-                        disabled={
-                          busy ||
-                          Boolean(data.draft) ||
-                          !cycle ||
-                          slot?.status === "completed"
-                        }
-                        onClick={() => void start(index)}
+                        className="icon-btn"
+                        aria-label="Edit this day"
+                        onClick={() => edit(index)}
                       >
-                        <Icon name="train" />
-                        Start this day
+                        <Icon name="edit" />
                       </button>
-                    </>
-                  ) : (
-                    <p className="muted text-sm">Rest and recover.</p>
-                  )}
-                  <button
-                    className="text-button mt-4"
-                    onClick={() => edit(index)}
-                  >
-                    <Icon name="plus" />
-                    Add exercise
-                  </button>
-                </div>
-              )}
-            </article>
-          );
-        })}
-      </div>
-      <button
-        className="past-row"
-        onClick={() => void navigate("/history?view=plans")}
-      >
-        <Icon name="folder" />
-        <span>
-          <strong>Past plans</strong>
-          <small>{data.archivedPlans.length} saved</small>
-        </span>
-        <Icon name="arrow" />
-      </button>
-      <div className="routine-start">
-        <p className="hint">
-          {targetDay
-            ? `${data.draft ? "Resume" : target.state === "rest" ? "Next" : "Up next"}: ${dayLabel(plan.count, target.dayIndex!)} / ${targetDay.type}`
-            : "No workout selected"}
-        </p>
+                    </div>
+                    {day.exercises.length ? (
+                      <>
+                        <div className="routine-lifts">
+                          {day.exercises.map((e, i) => {
+                            const loggedExercise = data.workouts
+                              .find(
+                                (w) =>
+                                  w.cycleId === cycle?.id &&
+                                  w.cycleDayId === slot?.id &&
+                                  w.exercises.some((l) => l.key === e.key),
+                              )
+                              ?.exercises.find((l) => l.key === e.key);
+                            return (
+                              <div
+                                className={`routine-lift ${logged.has(e.key) ? "is-logged" : ""}`}
+                                key={e.key}
+                              >
+                                {loggedExercise && (
+                                  <p className="lift-logged">
+                                    <Icon name="check" />
+                                    {loggedExercise.sets.length} sets logged
+                                    this cycle
+                                  </p>
+                                )}
+                                <LiftCard
+                                  exercise={e}
+                                  index={i}
+                                  last={lastSet(data.workouts, e.name, e.unit)}
+                                  onEdit={() => edit(index)}
+                                  disabled={busy || Boolean(data.draft)}
+                                  onAdjust={(direction) =>
+                                    void adjust(index, i, direction)
+                                  }
+                                />
+                              </div>
+                            );
+                          })}
+                        </div>
+                        <button
+                          className="btn primary full mt-4"
+                          aria-label={`Start ${dayLabel(plan.count, index)} ${day.type}`}
+                          disabled={
+                            busy ||
+                            Boolean(data.draft) ||
+                            !cycle ||
+                            slot?.status === "completed"
+                          }
+                          onClick={() => void start(index)}
+                        >
+                          <Icon name="train" />
+                          Start this day
+                        </button>
+                      </>
+                    ) : (
+                      <p className="muted text-sm">Rest and recover.</p>
+                    )}
+                    <button
+                      className="text-button mt-4"
+                      onClick={() => edit(index)}
+                    >
+                      <Icon name="plus" />
+                      Add exercise
+                    </button>
+                  </div>
+                )}
+              </article>
+            );
+          })}
+        </div>
         <button
-          className="btn primary full"
-          disabled={
-            busy ||
-            (!data.draft &&
-              (!cycle ||
-                target.dayIndex === null ||
-                target.state !== "ready" ||
-                doneToday))
-          }
-          onClick={() => void start()}
+          className="past-row"
+          onClick={() => void navigate("/history?view=plans")}
         >
-          <Icon name="train" />
-          {data.draft
-            ? "Resume workout"
-            : doneToday
-              ? "Done today"
-              : target.state === "rest"
-                ? "Rest today"
-                : "Start workout"}
+          <Icon name="folder" />
+          <span>
+            <strong>Past plans</strong>
+            <small>{data.archivedPlans.length} saved</small>
+          </span>
+          <Icon name="arrow" />
         </button>
+        <div className="routine-start">
+          <p className="hint">
+            {targetDay
+              ? `${data.draft ? "Resume" : target.state === "rest" ? "Next" : "Up next"}: ${dayLabel(plan.count, target.dayIndex!)} / ${targetDay.type}`
+              : "No workout selected"}
+          </p>
+          <button
+            className="btn primary full"
+            disabled={
+              busy ||
+              (!data.draft &&
+                (!cycle ||
+                  target.dayIndex === null ||
+                  target.state !== "ready" ||
+                  doneToday))
+            }
+            onClick={() => void start()}
+          >
+            <Icon name="train" />
+            {data.draft
+              ? "Resume workout"
+              : doneToday
+                ? "Done today"
+                : target.state === "rest"
+                  ? "Rest today"
+                  : "Start workout"}
+          </button>
+        </div>
       </div>
       {menu && (
         <Modal title="Plan options" onClose={() => setMenu(false)}>

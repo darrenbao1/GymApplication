@@ -88,6 +88,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           className="app-menu"
           onClose={() => setMenu(false)}
         >
+          <div className="track-band menu-intro">
+            <span>Navigation</span>
+            <h3>Menu</h3>
+          </div>
           <nav aria-label="Menu navigation">
             {nav.map((n) => (
               <button

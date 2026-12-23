@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import type { PlanDay, PlanExercise } from "@/lib/training-types";
 import { dayLabel } from "@/lib/training-utils";
 import { useTraining } from "./training-provider";
+import { ExerciseOrder } from "./exercise-order";
 import { Icon } from "./icon";
 import { Modal } from "./modal";
 import { LiftSettings } from "./lift-settings";
@@ -219,7 +220,12 @@ export function PlanEditor({
       </div>
       <div className="divider" />
       <div className="section-head">
-        <h3>Exercises</h3>
+        <div>
+          <h3>Exercises</h3>
+          {day.exercises.length > 1 && (
+            <p className="hint">Drag a handle or use the arrows.</p>
+          )}
+        </div>
         <button
           className="btn"
           disabled={day.exercises.length >= 20}
@@ -232,37 +238,14 @@ export function PlanEditor({
           Add exercise
         </button>
       </div>
-      {day.exercises.map((e, i) => (
-        <div className="builder-lift" key={e.key}>
-          <span className="muted mono text-xs">{i + 1}</span>
-          <div className="grow min-w-0">
-            <strong>{e.name}</strong>
-            <p>
-              {e.sets} × {e.reps} · {e.unit} · {e.step} steps
-              {e.kind === "assistance" ? " · Assisted" : ""}
-            </p>
-          </div>
-          <button
-            className="icon-btn"
-            aria-label={`Settings for ${e.name}`}
-            onClick={() => setModal({ type: "settings", index: i })}
-          >
-            <Icon name="settings" />
-          </button>
-          <button
-            className="icon-btn"
-            aria-label={`Remove ${e.name}`}
-            onClick={() =>
-              updateDay({
-                ...day,
-                exercises: day.exercises.filter((_, n) => n !== i),
-              })
-            }
-          >
-            <Icon name="close" />
-          </button>
-        </div>
-      ))}
+      {day.exercises.length > 0 && (
+        <ExerciseOrder
+          key={selected + "-" + day.exercises.length}
+          exercises={day.exercises}
+          onChange={(exercises) => updateDay({ ...day, exercises })}
+          onSettings={(index) => setModal({ type: "settings", index })}
+        />
+      )}
       {!day.exercises.length && (
         <div className="empty compact">
           <p>
@@ -303,7 +286,7 @@ export function PlanEditor({
   );
   return (
     <section className="plan-editor-page">
-      <header className="page-head">
+      <header className="page-head track-band">
         <div>
           <h1>{mode === "edit" ? "Edit plan" : "New plan"}</h1>
           <p>Pick your days and lifts.</p>
@@ -428,7 +411,10 @@ export function PlanEditor({
           </div>
         </>
       ) : (
-        <>
+        <div
+          className="routine-layout"
+          style={{ "--sidebar-rows": days.length + 2 } as React.CSSProperties}
+        >
           {routineBasics}
           <div className="routine-days editor-days" aria-label="Plan days">
             {days.map((d, i) => {
@@ -485,7 +471,7 @@ export function PlanEditor({
               Save plan
             </button>
           </div>
-        </>
+        </div>
       )}
 
       {error && (

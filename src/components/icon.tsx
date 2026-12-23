@@ -1,6 +1,14 @@
 import type { CSSProperties } from "react";
 
 const shapes = {
+  grip: (
+    <path
+      strokeWidth="3"
+      d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01"
+    />
+  ),
+  up: <path d="M12 20V4M5 11l7-7 7 7" />,
+  down: <path d="M12 4v16M5 13l7 7 7-7" />,
   chart: <path d="M4 4v16h16M7 15l4-5 4 3 5-7" />,
   bar: <path d="M6 5v14M3 8v8M18 5v14M21 8v8M6 12h12" />,
   train: <path d="M5 5v14M2 8v8M19 5v14M22 8v8M5 12h14" />,

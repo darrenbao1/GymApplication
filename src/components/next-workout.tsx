@@ -87,27 +87,29 @@ export function NextWorkout() {
         </span>
       </div>
       <div className="panel next-workout" data-testid="next-workout">
-        <div className="section-head">
-          <p className="muted text-xs">
-            {doneToday ? "Done today" : suggestion.reason}
+        <header className="track-band">
+          <div className="section-head">
+            <p className="muted text-xs">
+              {doneToday ? "Done today" : suggestion.reason}
+            </p>
+            <button className="text-button" onClick={() => setSheet("change")}>
+              <Icon name="reverse" />
+              Change
+            </button>
+          </div>
+          <h2>
+            {doneToday
+              ? "Nice work."
+              : suggestion.state === "rest"
+                ? "Rest today"
+                : slot?.type || "Cycle complete"}
+          </h2>
+          <p className="muted text-xs mt-2">
+            {slot
+              ? `${suggestion.state === "rest" || doneToday ? "Next: " : ""}${slot.label} · ${slot.type} · ${day?.exercises.length || 0} lifts`
+              : "Start a new cycle when you’re ready."}
           </p>
-          <button className="text-button" onClick={() => setSheet("change")}>
-            <Icon name="reverse" />
-            Change
-          </button>
-        </div>
-        <h2>
-          {doneToday
-            ? "Nice work."
-            : suggestion.state === "rest"
-              ? "Rest today"
-              : slot?.type || "Cycle complete"}
-        </h2>
-        <p className="muted text-xs mt-2">
-          {slot
-            ? `${suggestion.state === "rest" || doneToday ? "Next: " : ""}${slot.label} · ${slot.type} · ${day?.exercises.length || 0} lifts`
-            : "Start a new cycle when you’re ready."}
-        </p>
+        </header>
         {slot && suggestion.state === "ready" && !doneToday && (
           <>
             <div className="next-lifts">

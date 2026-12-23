@@ -112,12 +112,21 @@ export async function runCycleBrowserTests({
     await page.getByTestId("workout-elapsed").waitFor();
     await page.evaluate(() => document.fonts.ready);
     assert(
-      await page.evaluate(
-        () =>
-          document.fonts.check('500 14px "Inter Variable"') &&
-          getComputedStyle(document.body).fontFamily.includes("Inter Variable"),
-      ),
-      "Real Inter font loads",
+      await page.evaluate(async () => {
+        await document.fonts.ready;
+        return [
+          [document.body, "Instrument Sans Variable"],
+          [document.querySelector("h1"), "Space Grotesk Variable"],
+        ].every(
+          ([element, family]) =>
+            getComputedStyle(element).fontFamily.includes(family) &&
+            [...document.fonts].some(
+              (face) =>
+                face.family.includes(family) && face.status === "loaded",
+            ),
+        );
+      }),
+      "Relay body and heading fonts load",
     );
     await page
       .getByRole("button", {
@@ -488,7 +497,7 @@ export async function runCycleBrowserTests({
     assert.equal(errors.length, 0, errors.join("\n"));
     assert.equal(base, origin);
     console.log(
-      "PASS: cycle UI suggestions, early session, skip reason persistence, next cycle, session ranges, responsive picker and Inter font.",
+      "PASS: cycle UI suggestions, early session, skip reason persistence, next cycle, session ranges, responsive picker and Relay fonts.",
     );
   } finally {
     await browser.close();

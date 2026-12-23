@@ -48,50 +48,52 @@ export function SignIn({
           <Icon name="back" />
         </Link>
       </header>
-      <main className="login-center">
-        <div className="login-logo">
-          <BrandMark />
+      <main className="login-layout">
+        <div className="login-intro track-band">
+          <div className="login-logo">
+            <BrandMark />
+          </div>
+          <h1>GymTracker</h1>
+          <p className="mt-2">Simple strength tracking</p>
         </div>
-        <h1>GymTracker</h1>
-        <p className="muted text-center mt-2 text-sm">
-          Simple strength tracking
-        </p>
-        <button
-          className="btn google-btn full"
-          disabled={!configured || busy}
-          onClick={signIn}
-        >
-          <Image
-            className="google-g"
-            src="/icons/google-g.png"
-            width={20}
-            height={20}
-            alt=""
-            unoptimized
+        <div className="login-center">
+          <button
+            className="btn google-btn full"
+            disabled={!configured || busy}
+            onClick={signIn}
+          >
+            <Image
+              className="google-g"
+              src="/icons/google-g.png"
+              width={20}
+              height={20}
+              alt=""
+              unoptimized
+            />
+            {busy ? "Opening Google…" : "Continue with Google"}
+          </button>
+          {!configured && (
+            <p className="notice">
+              Google sign-in is not set up yet. Add the Google client ID and
+              secret to the app environment.
+            </p>
+          )}
+          {error && (
+            <p className="error" role="alert">
+              {error}
+            </p>
+          )}
+          <div className="setup-heading">Your setup</div>
+          <SettingsPanel
+            unitsOnly
+            value={profile}
+            onChange={setProfile}
+            disabled={busy}
           />
-          {busy ? "Opening Google…" : "Continue with Google"}
-        </button>
-        {!configured && (
-          <p className="notice">
-            Google sign-in is not set up yet. Add the Google client ID and
-            secret to the app environment.
+          <p className="hint login-note">
+            <Icon name="lock" /> Your settings are saved after sign-in.
           </p>
-        )}
-        {error && (
-          <p className="error" role="alert">
-            {error}
-          </p>
-        )}
-        <div className="setup-heading">Your setup</div>
-        <SettingsPanel
-          unitsOnly
-          value={profile}
-          onChange={setProfile}
-          disabled={busy}
-        />
-        <p className="hint login-note">
-          <Icon name="lock" /> Your settings are saved after sign-in.
-        </p>
+        </div>
       </main>
     </div>
   );

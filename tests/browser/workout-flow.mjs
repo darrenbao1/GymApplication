@@ -312,8 +312,66 @@ export async function runBrowserTests({ base, cookie, origin }) {
     await settings("Barbell bench press", 55);
     await addLift("assisted pull", "Assisted pull-up");
     await settings("Assisted pull-up", 30, "assistance");
+    const exerciseNames = () =>
+      page.locator(".builder-lift strong").allTextContents();
+    const originalOrder = ["Barbell bench press", "Assisted pull-up"];
+    const reversed = [...originalOrder].reverse();
+    await page.setViewportSize({ width: 320, height: 844 });
+    const moveUp = page.getByRole("button", {
+      name: "Move Assisted pull-up up",
+    });
+    await moveUp.click();
+    assert.deepEqual(await exerciseNames(), reversed);
+    assert(await moveUp.isDisabled());
+    assert(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    );
+    await page.setViewportSize({ width: 1440, height: 1050 });
     await reviewRoutine();
     await page.getByRole("button", { name: "Use plan", exact: true }).click();
+    await page
+      .getByRole("heading", { name: "Weekly A", exact: true })
+      .waitFor();
+    await page.goto(`${base}/plan/edit?day=0`);
+    const grip = page.getByRole("button", { name: /Drag Assisted pull-up/ });
+    await grip.waitFor();
+    assert.deepEqual(await exerciseNames(), reversed);
+    await grip.press("ArrowDown");
+    assert.deepEqual(await exerciseNames(), originalOrder);
+    await page.getByRole("button", { name: "Cancel", exact: true }).click();
+    await page
+      .getByRole("heading", { name: "Weekly A", exact: true })
+      .waitFor();
+    await page.goto(`${base}/plan/edit?day=0`);
+    await grip.waitFor();
+    assert.deepEqual(
+      await exerciseNames(),
+      reversed,
+      "Cancel leaves saved order intact",
+    );
+    const target = page.getByRole("button", {
+      name: /Drag Barbell bench press/,
+    });
+    await grip.hover();
+    const destination = await target.boundingBox();
+    await page.mouse.down();
+    await page.mouse.move(destination.x + 20, destination.y + 22, {
+      steps: 12,
+    });
+    await page.mouse.up();
+    // The pointer sensor suppresses the synthetic click after a drop for 50 ms.
+    await page.waitForTimeout(60);
+    await page
+      .getByText("Moved Assisted pull-up to position 2 of 2.", { exact: true })
+      .waitFor();
+    assert.deepEqual(await exerciseNames(), originalOrder);
+    await page.getByRole("button", { name: "Save plan", exact: true }).click();
+    await page
+      .getByRole("heading", { name: "Weekly A", exact: true })
+      .waitFor();
+    await page.reload();
     await page
       .getByRole("heading", { name: "Weekly A", exact: true })
       .waitFor();
@@ -344,6 +402,11 @@ export async function runBrowserTests({ base, cookie, origin }) {
           .querySelector('[data-testid="workout-elapsed"]')
           ?.textContent?.trim() || "",
       ),
+    );
+    assert.deepEqual(
+      await page.locator(".log-card h3").allTextContents(),
+      originalOrder,
+      "New workout follows the saved edit",
     );
     const draftWriteErrors = [];
     page.on("response", (response) => {

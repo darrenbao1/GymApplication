@@ -1,5 +1,5 @@
 /* GymTracker caches only public offline assets, never workouts, pages or APIs. */
-const STATIC_CACHE = "socialgym-static-v4";
+const STATIC_CACHE = "socialgym-static-v5";
 const PUBLIC_ASSETS = [
   "/offline.html",
   "/icons/gt-blue.svg",

@@ -47,7 +47,7 @@ export function ProfileView({ image }: { image?: string | null }) {
   }
   return (
     <section className="profile-page">
-      <header className="flex items-center gap-4 mb-7">
+      <header className="track-band profile-heading">
         <span className="avatar">
           {avatar && avatar !== failedImage ? (
             <Image
@@ -68,26 +68,28 @@ export function ProfileView({ image }: { image?: string | null }) {
           <p className="muted text-xs mt-1 break-all">{data.user.email}</p>
         </div>
       </header>
-      <SettingsPanel
-        unitsOnly
-        value={profile}
-        onChange={(p) => {
-          setProfile(p);
-          setSaved(false);
-        }}
-        disabled={busy}
-      />
-      <button
-        className="btn primary full mt-5"
-        disabled={busy || !dirty}
-        onClick={() => void save()}
-      >
-        <Icon name="check" />
-        {saved ? "Saved" : "Save settings"}
-      </button>
+      <div className="profile-units">
+        <SettingsPanel
+          unitsOnly
+          value={profile}
+          onChange={(p) => {
+            setProfile(p);
+            setSaved(false);
+          }}
+          disabled={busy}
+        />
+        <button
+          className="btn primary full mt-5"
+          disabled={busy || !dirty}
+          onClick={() => void save()}
+        >
+          <Icon name="check" />
+          {saved ? "Saved" : "Save settings"}
+        </button>
+      </div>
       <TimerSettings />
       <button
-        className="btn full mt-3"
+        className="btn sign-out"
         disabled={busy}
         onClick={async () => {
           try {
