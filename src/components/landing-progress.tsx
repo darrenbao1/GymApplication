@@ -69,10 +69,10 @@ function MetricPreview({ metric }: { metric: (typeof metrics)[number] }) {
   const points = chartSeries(sessions, metric.id);
   const bars = metric.id === "volume";
   const y = (value: number) =>
-    100 - ((value - metric.min) / (metric.max - metric.min)) * 86;
+    100 - ((value - metric.min) / (metric.max - metric.min)) * 82;
   const positions = points.map((point, index) => ({
     ...point,
-    x: 56 + index * 62,
+    x: 56 + index * 71,
     y: y(point.value),
   }));
   const latest = points[points.length - 1];
@@ -92,7 +92,7 @@ function MetricPreview({ metric }: { metric: (typeof metrics)[number] }) {
           </strong>
         </figcaption>
         <svg
-          viewBox="0 0 284 128"
+          viewBox="0 0 300 128"
           role="img"
           aria-label={`${metric.title} across four April sessions: ${values}.`}
         >
@@ -102,7 +102,7 @@ function MetricPreview({ metric }: { metric: (typeof metrics)[number] }) {
                 <text x="34" y={y(tick) + 4} textAnchor="end">
                   {formatValue.format(tick)}
                 </text>
-                <line x1="42" x2="269" y1={y(tick)} y2={y(tick)} />
+                <line x1="42" x2="288" y1={y(tick)} y2={y(tick)} />
               </g>
             ),
           )}
@@ -110,11 +110,11 @@ function MetricPreview({ metric }: { metric: (typeof metrics)[number] }) {
             positions.map((point) => (
               <rect
                 key={point.id}
-                x={point.x - 10}
+                x={point.x - 12}
                 y={point.y}
-                width="20"
+                width="24"
                 height={100 - point.y}
-                rx="2"
+                rx="4"
                 className={point.id === latest.id ? "is-latest" : undefined}
               />
             ))
@@ -130,7 +130,7 @@ function MetricPreview({ metric }: { metric: (typeof metrics)[number] }) {
                   key={point.id}
                   cx={point.x}
                   cy={point.y}
-                  r="3.5"
+                  r="4"
                   className={point.id === latest.id ? "is-latest" : undefined}
                 />
               ))}
@@ -139,7 +139,7 @@ function MetricPreview({ metric }: { metric: (typeof metrics)[number] }) {
           <text x="42" y="120">
             Apr 6
           </text>
-          <text x="269" y="120" textAnchor="end">
+          <text x="288" y="120" textAnchor="end">
             Apr 27
           </text>
         </svg>

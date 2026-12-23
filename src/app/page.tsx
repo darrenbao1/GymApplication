@@ -1,11 +1,12 @@
 import Link from "next/link";
 import { Brand } from "@/components/brand";
+import { BrandMark } from "@/components/brand-mark";
 import { Icon } from "@/components/icon";
 import { LandingProgress } from "@/components/landing-progress";
 
 export default function Home() {
   return (
-    <>
+    <div className="landing-page">
       <header className="landing-header">
         <Brand />
         <Link className="btn quiet" href="/sign-in">
@@ -21,9 +22,7 @@ export default function Home() {
               See your progress.
             </h1>
             <p className="hero-copy">
-              Plan your days. Log each set.
-              <br />
-              See what changed.
+              Plan your days. Log each set. See what changed.
             </p>
             <Link className="btn primary" href="/sign-in">
               Start tracking <Icon name="arrow" />
@@ -79,17 +78,31 @@ export default function Home() {
               ["history", "Keep your history", "Past plans and workouts"],
             ] as const
           ).map(([icon, title, text]) => (
-            <div className="flex gap-3 items-center" key={title}>
-              <Icon name={icon} />
+            <div key={title}>
+              <span className="feature-icon" data-icon={icon}>
+                <Icon name={icon} />
+              </span>
               <div>
                 <h3>{title}</h3>
-                <p className="muted text-xs mt-1">{text}</p>
+                <p>{text}</p>
               </div>
             </div>
           ))}
         </section>
         <LandingProgress />
       </main>
-    </>
+      <footer className="landing-footer">
+        <div>
+          <p>
+            <BrandMark />
+            GymTracker · Simple lift logging
+          </p>
+          <nav aria-label="Footer">
+            <Link href="/sign-in">Log in</Link>
+            <Link href="/sign-in">Start tracking</Link>
+          </nav>
+        </div>
+      </footer>
+    </div>
   );
 }
