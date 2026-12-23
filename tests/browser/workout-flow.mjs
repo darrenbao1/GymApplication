@@ -1108,7 +1108,10 @@ export async function runBrowserTests({ base, cookie, origin }) {
       "Installed PWA hides the whole install section",
     );
     await page.getByRole("button", { name: "Sign out", exact: true }).click();
-    await page.getByRole("link", { name: "Log in", exact: false }).waitFor();
+    await page
+      .getByRole("banner")
+      .getByRole("link", { name: "Log in", exact: true })
+      .waitFor();
     await page.goto(`${base}/plan`);
     await page
       .getByRole("button", { name: "Continue with Google", exact: true })
