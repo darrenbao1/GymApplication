@@ -6,17 +6,20 @@ GymTracker is a self-hosted workout tracker for planning routines, logging sets,
 
 | Log a workout | Track progress over time |
 | --- | --- |
-| <img src="assets/readme/workout-mobile.png" width="280" alt="GymTracker on mobile showing an active rest timer, assisted pull-up sets, and bottom navigation"> | <img src="assets/readme/exercise-progress-mobile.png" width="280" alt="GymTracker on mobile showing estimated bench press strength across three sessions, with the selected session's logged weight and reps"> |
+| <img src="assets/readme/workout-mobile.png" width="280" alt="Workout screen with a two-minute rest timer, assisted pull-up sets, and two of six sets complete"> | <img src="assets/readme/exercise-progress-mobile.png" width="280" alt="Bench press progress across three sessions, with a 76 kg strength estimate for the selected set of 60 kg for eight reps"> |
 
 *Mobile screenshots from browser tests using sample data. The live app uses Google sign-in.*
 
 ## What you can do
 
-- Build a training split and see which session is next, with options to train ahead or skip a day.
-- Log weights and reps in a saved workout draft, and check exercise history without leaving the session.
-- Track rest between sets and opt in to Web Push alerts on supported devices.
+- **Plan** your training days and rest days. Reorder exercises by dragging the handle, tapping the up and down buttons, or focusing the handle and using the arrow keys.
+- **Workout** shows your next session. You can train ahead or skip a workout. Adjust weight and reps as you go, then tap the checkmark to complete each set. GymTracker saves your draft.
+- **Rest between sets** with a timer that stays visible as you scroll. On supported devices, you can opt in to Web Push alerts when rest ends.
+- **History** keeps past plans and workouts available when you change your routine.
 
 ### Three ways to track a lift
+
+During a workout, open **Exercise history** under a lift to check **Last session**. Switch to **Progress** to choose a metric and time period, then tap a point or bar to see the sets from that session.
 
 ![GymTracker homepage preview with strength estimate, heaviest weight, and total lifted charts for four sample bench press sessions](assets/readme/progress-charts.png)
 
