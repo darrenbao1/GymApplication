@@ -96,6 +96,7 @@ class Account(app: Application) : AndroidViewModel(app) {
     }
 
     fun login(activity: Activity) = task {
+        social = null
         val client = BuildConfig.GOOGLE_CLIENT
         require(client.isNotBlank()) { "Configure googleWebClientId before building for sign-in." }
         val nonce = uid()
@@ -126,8 +127,12 @@ class Account(app: Application) : AndroidViewModel(app) {
 
     fun friends(command: Obj? = null, after: () -> Unit = {}) = task {
         require(mode == "cloud") { "Sign in to connect with friends." }
-        social = null
-        social = withContext(Dispatchers.IO) { api.request(command, "friends") }
+        try {
+            social = withContext(Dispatchers.IO) { api.request(command, "friends") }
+        } catch (e: Exception) {
+            social = null
+            throw e
+        }
         after()
     }
 

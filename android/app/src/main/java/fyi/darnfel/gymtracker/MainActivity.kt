@@ -90,8 +90,9 @@ class MainActivity : ComponentActivity() {
 @Composable private fun Tracker(a: Account, resume: Int) {
     val activity = LocalContext.current as Activity
     val data = a.data
-    val tabs = listOf("Plan", "Workout", "History", "Friends", "Profile")
-    val icons = listOf(Icons.Default.DateRange, Icons.Default.PlayArrow, Icons.AutoMirrored.Filled.List, Icons.Default.Favorite, Icons.Default.Person)
+    var live by remember(a.mode, a.tab) { mutableStateOf(false) }
+    val tabs = listOf("Plan", "Workout", "History", "Social", "Profile")
+    val icons = listOf(Icons.Default.DateRange, Icons.Default.PlayArrow, Icons.AutoMirrored.Filled.List, Icons.Default.AccountCircle, Icons.Default.Person)
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         a.notice = if (it) "Rest alerts enabled" else "Enable notifications in Android settings for audible alerts."
     }
@@ -106,7 +107,7 @@ class MainActivity : ComponentActivity() {
     Scaffold(bottomBar = {
         if (data != null) NavigationBar(containerColor = Color.White) {
             tabs.forEachIndexed { i, title ->
-                NavigationBarItem(a.tab == i, { a.tab = i }, icon = { Icon(icons[i], null) }, label = { Text(title) })
+                NavigationBarItem(!live && a.tab == i, { live = false; a.tab = i }, icon = { Icon(icons[i], null) }, label = { Text(title) })
             }
         }
     }) { padding ->
@@ -116,7 +117,11 @@ class MainActivity : ComponentActivity() {
                 Image(painterResource(R.drawable.gym), null, Modifier.size(34.dp))
                 Heading("GymTracker")
                 Spacer(Modifier.weight(1f))
-                if (a.tab == 3 && a.mode == "cloud") Link("Refresh") { a.friends() }
+                if (data != null && !live) IconButton({ live = true }) {
+                    Icon(Icons.Default.Favorite, "Live heart rate", tint = Color(0xffee5947))
+                }
+                if (live) Hint("Live")
+                else if (a.tab == 3 && a.mode == "cloud") Link("Refresh") { a.friends() }
                 else if (a.mode == "cloud") Link(if (a.pending) "Sync edits" else "Refresh") { a.refresh() }
                 else if (data != null) Hint("On device")
             }
@@ -128,10 +133,11 @@ class MainActivity : ComponentActivity() {
                 }
             }
             if (data != null && data.endTime() > 0) Countdown(a, data)
-            key(a.mode, a.tab) {
+            key(a.mode, a.tab, live) {
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    if (data == null) {
+                    if (live) LiveHeart { live = false }
+                    else if (data == null) {
                         Banner("Track your lifts.\nSee your progress.", "Plan your days. Log each set. See what changed.")
                         Panel {
                             Heading("Ready to train?")

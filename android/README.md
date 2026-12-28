@@ -34,6 +34,16 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 On macOS or Linux use `sh gradlew` in place of `.\gradlew.bat`. A build without a configured web client ID supports local mode. The bundled exercise catalog is a snapshot of `src/lib/exercises.ts`. Signed-in users receive the live catalog.
 
+## Social groups
+
+Use **Social → Friends** to connect both signed-in accounts. Open **Social → Groups**, create a private group and invite an accepted friend. The recipient can join or decline in Groups. The host manages invitations and membership. Removing a friendship leaves group membership unchanged. Leave or remove a member separately to stop group access.
+
+Each person chooses a source and grants Health Connect access under Friends. In the group overview, enable steps and/or sleep and tap **Sync to this group**. Sync is manual and includes up to 28 days per tap, including today. Missing samples preserve prior values. Disabling a metric deletes its group history and related achievements. All current and future members can see shared group data. Leaving deletes your membership, history, posts and reactions. Deleting a group removes all of its contents.
+
+**Compare** shows daily totals, daily averages and average complete seven-day totals for up to a year of accumulated history. Tap a chart point or use the arrows. The **Activity** tab shows seven-day insights and the 30 most recent posts. Syncing 10,000-step days creates achievements. Workout sharing requires confirmation and posts only the workout type and day label. Send encouragement, react or tap the same reaction again to remove it.
+
+[Stitch social designs](https://stitch.google.com/projects/12102186430013833070) cover groups, privacy, comparisons, creation and activity. Deploy all three social migrations with the API before installing Android 0.5. The friends route returns the `X-GymTracker-Social: groups-v1` response header on this release.
+
 ## Friends and Health Connect
 
 The Android app uses the authenticated `/api/friends` route. The backend and its additive `20261228000000_android_friends` migration must be deployed before requests and sharing work. No web screens or additional Google OAuth scopes are required.
@@ -48,3 +58,16 @@ Steps cover local midnight to the time of reading. Sleep is Health Connect's agg
 Use two test accounts to verify the full flow. Before acceptance neither account should see the other's totals. After acceptance, check that sharing works independently in each direction, then stop sharing and refresh the other profile. Use synthetic data for tests. Historical comparisons are outside this version.
 
 [Stitch design project](https://stitch.google.com/projects/16817441295157085964) includes the friends list, request form and profile. The app asks for confirmation on each share in place of the concept's continuous sharing toggle.
+
+## Garmin data and live heart rate (0.3)
+
+In **Friends → My health totals**, choose a source before the first read. GymTracker remembers it on this phone separately for local mode and each signed-in account. Changing sources clears the preview and leaves previously shared updates unchanged.
+
+- **Garmin Connect only** restricts both aggregates to Health Connect records written by Garmin Connect. Enable sharing in Garmin Connect on Android 14 or later and sync the watch before refreshing. Missing records stay blank. Watch totals may differ due to sync timing and reporting windows.
+- **Health Connect** uses Android's combined, prioritized totals. Neither mode needs Garmin API credentials.
+
+Tap the red heart in the header. On a Forerunner 265, hold UP, choose Health & Wellness → Wrist Heart Rate → Broadcast Heart Rate and start broadcasting. Choose **Scan for sensors**, grant Nearby devices access and select the watch. Android 11 and earlier require location permission for Bluetooth scanning.
+
+The original Venu broadcasts over ANT+. For that model, install the experimental [GymTracker Connect IQ companion](../garmin/README.md), sync with Garmin Connect, then tap **Find Garmin watches** and select the Venu. Open GymTracker on the watch and keep both screens active. A standard Bluetooth heart rate strap works independently. See [Garmin's compatibility list](https://support.garmin.com/en-GB/?faq=Zj1947s6pqAHzBCAhLhrC9).
+
+For testing, turn off the broadcast and check the number clears within ten seconds of the last packet. Disconnect, background the app or leave the screen to stop monitoring. Only the last 60 readings are held in memory. No heart rate goes to the server or friends.

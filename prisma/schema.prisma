@@ -27,8 +27,73 @@ model User {
   sentRequests    Friendship[] @relation("FromUser")
   receivedRequests Friendship[] @relation("ToUser")
   sharedTotals    SharedTotals?
+  ownedGroups     SocialGroup[]
+  memberships     Membership[]
 
   @@map("user")
+}
+
+model SocialGroup {
+  id String @id @default(cuid())
+  name String
+  ownerId String
+  owner User @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  members Membership[]
+  posts GroupPost[]
+}
+
+model Membership {
+  id String @id @default(cuid())
+  groupId String
+  userId String
+  group SocialGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  joined Boolean @default(false)
+  steps Boolean @default(false)
+  sleep Boolean @default(false)
+  days GroupDay[]
+  posts GroupPost[]
+  reactions GroupReaction[]
+
+  @@unique([groupId, userId])
+  @@index([userId])
+}
+
+model GroupPost {
+  id String @id @default(cuid())
+  groupId String
+  group SocialGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  memberId String
+  member Membership @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  body String
+  milestoneDate String?
+  workoutId String?
+  createdAt DateTime @default(now())
+  reactions GroupReaction[]
+
+  @@unique([memberId, workoutId])
+  @@unique([memberId, milestoneDate])
+  @@index([groupId, createdAt])
+}
+
+model GroupReaction {
+  postId String
+  post GroupPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  memberId String
+  member Membership @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  emoji String
+
+  @@id([postId, memberId])
+}
+
+model GroupDay {
+  membershipId String
+  member Membership @relation(fields: [membershipId], references: [id], onDelete: Cascade)
+  localDate String
+  steps Int?
+  sleepMinutes Int?
+
+  @@id([membershipId, localDate])
 }
 
 model Session {

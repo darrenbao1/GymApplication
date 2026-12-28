@@ -13,7 +13,7 @@ async function handle(request: Request) {
     return privateJson(
       await friends(
         session.user.id,
-        request.method === "POST" ? await readJson(request, 2048) : undefined,
+        request.method === "POST" ? await readJson(request, 8192) : undefined,
       ),
     );
   } catch (error) {
@@ -25,4 +25,9 @@ async function handle(request: Request) {
     );
   }
 }
-export { handle as GET, handle as POST };
+async function social(request: Request) {
+  const response = await handle(request);
+  response.headers.set("X-GymTracker-Social", "groups-v1");
+  return response;
+}
+export { social as GET, social as POST };

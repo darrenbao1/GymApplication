@@ -18,6 +18,9 @@ import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.PermissionController
 import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.*
+import androidx.health.connect.client.records.metadata.DataOrigin
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.semantics.Role
 import androidx.health.connect.client.request.AggregateRequest
 import androidx.health.connect.client.time.TimeRangeFilter
 import kotlinx.coroutines.*
@@ -38,7 +41,9 @@ class HealthPrivacy : ComponentActivity() {
                     verticalArrangement = Arrangement.spacedBy(20.dp)) {
                     Heading("Health Connect privacy")
                     Text(disclosure)
+                    Text("Choose Garmin Connect only or the combined Health Connect total. Live Bluetooth readings are shown temporarily and are never uploaded.")
                     Text(sharing)
+                    Text("Group sync sends up to 28 days of selected daily totals per sync. Current and future group members can see shared history. Disable each metric in the group to delete its history, or leave the group.")
                     Text("To delete your shared update, go to Friends and choose Stop sharing. Manage read access in Health Connect settings. GymTracker does not write health data.")
                     Action("Close") { finish() }
                 }
@@ -47,7 +52,8 @@ class HealthPrivacy : ComponentActivity() {
     }
 }
 
-private suspend fun readTotals(client: HealthConnectClient): Obj {
+private suspend fun readTotals(client: HealthConnectClient, source: HealthSource): Obj {
+    val origins = source.packageName?.let { setOf(DataOrigin(it)) } ?: emptySet()
     val granted = client.permissionController.getGrantedPermissions()
     require(readSteps in granted || readSleep in granted) { "Allow steps or sleep in Health Connect settings." }
     val now = ZonedDateTime.now()
@@ -55,11 +61,11 @@ private suspend fun readTotals(client: HealthConnectClient): Obj {
     val start = day.atStartOfDay(now.zone)
     val noon = day.atTime(12, 0).atZone(now.zone)
     val steps = if (readSteps !in granted || start == now) null else client.aggregate(
-        AggregateRequest(setOf(StepsRecord.COUNT_TOTAL), TimeRangeFilter.between(start.toInstant(), now.toInstant()))
+        AggregateRequest(setOf(StepsRecord.COUNT_TOTAL), TimeRangeFilter.between(start.toInstant(), now.toInstant()), dataOriginFilter = origins)
     )[StepsRecord.COUNT_TOTAL]
     val sleep = if (readSleep !in granted) null else client.aggregate(
         AggregateRequest(setOf(SleepSessionRecord.SLEEP_DURATION_TOTAL),
-            TimeRangeFilter.between(noon.minusDays(1).toInstant(), minOf(noon, now).toInstant()))
+            TimeRangeFilter.between(noon.minusDays(1).toInstant(), minOf(noon, now).toInstant()), dataOriginFilter = origins)
     )[SleepSessionRecord.SLEEP_DURATION_TOTAL]?.toMinutes()
     return obj("localDate" to day.toString(), "steps" to steps, "sleepMinutes" to sleep)
 }
@@ -86,17 +92,27 @@ private suspend fun readTotals(client: HealthConnectClient): Obj {
 @Composable private fun HealthPanel(a: Account, social: Obj?) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var totals by remember { mutableStateOf<Obj?>(null) }
+    val prefs = remember { context.getSharedPreferences("health", 0) }
+    val key = "source:" + (a.data?.optJSONObject("user")?.str("id") ?: "local")
+    var source by remember(key) {
+        mutableStateOf(HealthSource.entries.find { it.name == prefs.getString(key, null) })
+    }
+    var choosing by remember(key) { mutableStateOf(source == null) }
+    var totals by remember(key, source) { mutableStateOf<Obj?>(null) }
     var reading by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("") }
     fun read() {
+        val selected = source ?: return
         scope.launch {
             reading = true
             totals = null
             try {
-                totals = readTotals(HealthConnectClient.getOrCreate(context))
+                totals = readTotals(HealthConnectClient.getOrCreate(context), selected)
                 status = if (totals!!.isNull("steps") && totals!!.isNull("sleepMinutes"))
-                    "No records found. Sync your watch with Health Connect first." else ""
+                    if (selected == HealthSource.GARMIN)
+                        "No Garmin records. Sync the watch in Garmin Connect and enable Health Connect sharing. Other sources were excluded."
+                    else "No records found. Sync your device first."
+                else ""
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) { status = "Couldn’t read totals. Check Health Connect permissions and sync your device." }
             finally { reading = false }
@@ -106,19 +122,47 @@ private suspend fun readTotals(client: HealthConnectClient): Obj {
         if (it.isEmpty()) status = "Allow steps or sleep in Health Connect settings." else read()
     }
     Panel {
-        Heading("My Health Connect")
-        Hint(disclosure)
-        totals?.let { Totals(it) }
-        if (status.isNotBlank()) Hint(status)
-        Action(if (totals == null) "Read my totals" else "Refresh my totals", !reading && !a.busy) {
-            if (HealthConnectClient.getSdkStatus(context) != HealthConnectClient.SDK_AVAILABLE)
-                status = "Install or update Health Connect on this phone."
-            else scope.launch {
-                try {
-                    val granted = HealthConnectClient.getOrCreate(context).permissionController.getGrantedPermissions()
-                    if (readSteps in granted || readSleep in granted) read()
-                    else launcher.launch(setOf(readSteps,readSleep))
-                } catch (_: Exception) { status = "Check Health Connect in Android settings." }
+        Heading("My health totals")
+        if (choosing) {
+            Text("Choose a data source", fontWeight = FontWeight.Bold)
+            HealthSource.entries.forEach { option ->
+                Row(Modifier.fillMaxWidth().selectable(selected = source == option, role = Role.RadioButton,
+                    enabled = !reading, onClick = {
+                        source = option
+                        prefs.edit().putString(key, option.name).apply()
+                        status = ""
+                        choosing = false
+                    }).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(source == option, onClick = null)
+                    Spacer(Modifier.width(12.dp))
+                    Column {
+                        Text(option.title, fontWeight = FontWeight.Bold)
+                        Hint(option.detail)
+                    }
+                }
+            }
+        } else {
+            Text(source!!.title, color = blue, fontWeight = FontWeight.Bold)
+            Hint(source!!.detail)
+            if (!reading) Link("Change source") { choosing = true; totals = null; status = "" }
+        }
+        if (social != null && social.optBoolean("stored")) {
+            Hint("Changing sources does not replace your last shared update.")
+        }
+        if (!choosing && source != null) {
+            Hint(disclosure)
+            totals?.let { Totals(it) }
+            if (status.isNotBlank()) Hint(status)
+            Action(if (totals == null) "Read my totals" else "Refresh my totals", !reading && !a.busy) {
+                if (HealthConnectClient.getSdkStatus(context) != HealthConnectClient.SDK_AVAILABLE)
+                    status = "Install or update Health Connect on this phone."
+                else scope.launch {
+                    try {
+                        val granted = HealthConnectClient.getOrCreate(context).permissionController.getGrantedPermissions()
+                        if (readSteps in granted || readSleep in granted) read()
+                        else launcher.launch(setOf(readSteps,readSleep))
+                    } catch (_: Exception) { status = "Check Health Connect in Android settings." }
+                }
             }
         }
         if (social != null) {
@@ -199,6 +243,18 @@ private suspend fun readTotals(client: HealthConnectClient): Obj {
             }
         } else if (!a.busy) Hint("Profile unavailable. Refresh your friends list.")
         return
+    }
+    var groups by remember(user) { mutableStateOf(false) }
+    if (cloud) {
+        val invites = social?.rows("groups").orEmpty().count { !it.optBoolean("joined") }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(!groups, { groups = false }, { Text("Friends") })
+            FilterChip(groups, { groups = true }, { Text(if (invites > 0) "Groups · $invites" else "Groups") })
+        }
+        if (groups) {
+            Groups(a, social) { groups = false }
+            return
+        }
     }
     Banner("Friends", "Private steps and sleep sharing")
     if (!cloud) {

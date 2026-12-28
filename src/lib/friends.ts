@@ -1,4 +1,5 @@
 import { getDb } from "./db";
+import { changeGroup, groups } from "./groups";
 import { number, object, text, TrainingError } from "./training-validation";
 
 const day = 86400000;
@@ -42,80 +43,83 @@ export async function friends(userId: string, command?: unknown) {
   const participant = { OR: [{ senderId: userId }, { recipientId: userId }] };
   if (command !== undefined) {
     const c = object(command);
-    switch (c.action) {
-      case "request":
-      case "withdraw": {
-        const email = gmail(c.email);
-        if (email === me.email.toLowerCase())
-          throw new TrainingError("You cannot add yourself.");
-        const other = await db.user.findFirst({
-          where: {
-            email: { equals: email, mode: "insensitive" },
-            emailVerified: true,
-          },
-          select: { id: true },
-        });
-        // Do not expose lookup results, outgoing identities or whether a request was declined.
-        if (other && other.id !== userId) {
-          const pair = { senderId: userId, recipientId: other.id };
-          if (c.action === "withdraw")
-            await db.friendship.deleteMany({
-              where: { ...pair, acceptedAt: null },
-            });
-          else if (
-            (await db.friendship.count({
-              where: {
-                senderId: userId,
-                createdAt: { gt: new Date(Date.now() - day) },
-              },
-            })) < 25
-          )
-            await db.friendship.createMany({
-              data: [pair],
-              skipDuplicates: true,
-            });
-        }
-        break;
-      }
-      case "accept":
-      case "decline":
-      case "remove": {
-        const id = text(c.id, "Friendship");
-        const incoming = { id, recipientId: userId, acceptedAt: null };
-        const result =
-          c.action === "accept"
-            ? await db.friendship.updateMany({
-                where: incoming,
-                data: { acceptedAt: new Date() },
-              })
-            : await db.friendship.deleteMany({
-                where:
-                  c.action === "decline"
-                    ? incoming
-                    : { id, ...participant, acceptedAt: { not: null } },
+    if (typeof c.action === "string" && c.action.startsWith("group."))
+      await changeGroup(userId, c);
+    else
+      switch (c.action) {
+        case "request":
+        case "withdraw": {
+          const email = gmail(c.email);
+          if (email === me.email.toLowerCase())
+            throw new TrainingError("You cannot add yourself.");
+          const other = await db.user.findFirst({
+            where: {
+              email: { equals: email, mode: "insensitive" },
+              emailVerified: true,
+            },
+            select: { id: true },
+          });
+          // Do not expose lookup results, outgoing identities or whether a request was declined.
+          if (other && other.id !== userId) {
+            const pair = { senderId: userId, recipientId: other.id };
+            if (c.action === "withdraw")
+              await db.friendship.deleteMany({
+                where: { ...pair, acceptedAt: null },
               });
-        if (!result.count)
-          throw new TrainingError(
-            "This friendship changed. Refresh to continue.",
-            409,
-          );
-        break;
+            else if (
+              (await db.friendship.count({
+                where: {
+                  senderId: userId,
+                  createdAt: { gt: new Date(Date.now() - day) },
+                },
+              })) < 25
+            )
+              await db.friendship.createMany({
+                data: [pair],
+                skipDuplicates: true,
+              });
+          }
+          break;
+        }
+        case "accept":
+        case "decline":
+        case "remove": {
+          const id = text(c.id, "Friendship");
+          const incoming = { id, recipientId: userId, acceptedAt: null };
+          const result =
+            c.action === "accept"
+              ? await db.friendship.updateMany({
+                  where: incoming,
+                  data: { acceptedAt: new Date() },
+                })
+              : await db.friendship.deleteMany({
+                  where:
+                    c.action === "decline"
+                      ? incoming
+                      : { id, ...participant, acceptedAt: { not: null } },
+                });
+          if (!result.count)
+            throw new TrainingError(
+              "This friendship changed. Refresh to continue.",
+              409,
+            );
+          break;
+        }
+        case "share": {
+          const values = summary(c);
+          await db.sharedTotals.upsert({
+            where: { userId },
+            create: { userId, ...values },
+            update: values,
+          });
+          break;
+        }
+        case "stop":
+          await db.sharedTotals.deleteMany({ where: { userId } });
+          break;
+        default:
+          throw new TrainingError("Unknown friend action.");
       }
-      case "share": {
-        const values = summary(c);
-        await db.sharedTotals.upsert({
-          where: { userId },
-          create: { userId, ...values },
-          update: values,
-        });
-        break;
-      }
-      case "stop":
-        await db.sharedTotals.deleteMany({ where: { userId } });
-        break;
-      default:
-        throw new TrainingError("Unknown friend action.");
-    }
   }
   const profile = { select: { name: true, email: true, sharedTotals: true } };
   const links = await db.friendship.findMany({
@@ -144,6 +148,7 @@ export async function friends(userId: string, command?: unknown) {
   const mine = await db.sharedTotals.findUnique({ where: { userId } });
   return {
     mine: visible(mine),
+    groups: await groups(userId),
     stored: !!mine,
     incoming: links
       .filter((l) => !l.acceptedAt)
