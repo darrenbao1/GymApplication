@@ -24,6 +24,9 @@ model User {
   workouts        LoggedWorkout[]
   pushDevices     PushDevice[]
   restTimers      RestTimer[]
+  sentRequests    Friendship[] @relation("FromUser")
+  receivedRequests Friendship[] @relation("ToUser")
+  sharedTotals    SharedTotals?
 
   @@map("user")
 }
@@ -206,4 +209,26 @@ model RestTimer {
 
   @@index([userId, cancelledAt, acknowledgedAt])
   @@index([endsAt, claimedAt])
+}
+
+model Friendship {
+  id          String    @id @default(cuid())
+  senderId    String
+  recipientId String
+  sender      User      @relation("FromUser", fields: [senderId], references: [id], onDelete: Cascade)
+  recipient   User      @relation("ToUser", fields: [recipientId], references: [id], onDelete: Cascade)
+  createdAt   DateTime  @default(now())
+  acceptedAt  DateTime?
+
+  @@index([senderId])
+  @@index([recipientId])
+}
+
+model SharedTotals {
+  userId       String   @id
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  localDate    String
+  steps        Int?
+  sleepMinutes Int?
+  updatedAt    DateTime @updatedAt
 }
