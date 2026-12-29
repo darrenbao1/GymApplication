@@ -1,4 +1,0 @@
-<resources>
-    <string id="AppName">GymTracker</string>
-    <bitmap id="LauncherIcon" filename="heart.svg" dithering="none"/>
-</resources>

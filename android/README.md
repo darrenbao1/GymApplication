@@ -34,6 +34,14 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 On macOS or Linux use `sh gradlew` in place of `.\gradlew.bat`. A build without a configured web client ID supports local mode. The bundled exercise catalog is a snapshot of `src/lib/exercises.ts`. Signed-in users receive the live catalog.
 
+## Private daily health (0.7)
+
+Open **Profile → MyFitnessPal nutrition**. In [MyFitnessPal](https://support.myfitnesspal.com/hc/en-us/articles/10553948248973-How-to-link-Health-Connect-with-MyFitnessPal-and-fix-syncing-problems), link **Apps & Devices → Health Connect** and allow nutrition writes. Grant GymTracker permission to read nutrition. Log a meal after linking, open MyFitnessPal to sync and tap **Refresh nutrition** in GymTracker. Use the arrows or date picker to see today and the previous 29 days.
+
+The phone reads daily calories, protein, fat and carbs from Health Connect records written by `com.myfitnesspal.android`. It uses local calendar days and shows a dash for missing values. The source is independent of the Garmin setting. Nutrition follows the phone's Health Connect profile. GymTracker does not store a copy, request MyFitnessPal credentials or upload nutrition to the server.
+
+Open **Profile → Log weight & view trend** to save one weight per date, change units, review the last 14 days, edit an earlier entry or delete it. Weight stays on this phone, separated by GymTracker account and local mode. Clearing app data or uninstalling deletes the log. Neither weight nor nutrition is shared with groups.
+
 ## Social groups
 
 Use **Social → Friends** to connect both signed-in accounts. Open **Social → Groups**, create a private group and invite an accepted friend. The recipient can join or decline in Groups. The host manages invitations and membership. Removing a friendship leaves group membership unchanged. Leave or remove a member separately to stop group access.
@@ -59,15 +67,9 @@ Use two test accounts to verify the full flow. Before acceptance neither account
 
 [Stitch design project](https://stitch.google.com/projects/16817441295157085964) includes the friends list, request form and profile. The app asks for confirmation on each share in place of the concept's continuous sharing toggle.
 
-## Garmin data and live heart rate (0.3)
+## Steps and sleep sources
 
-In **Friends → My health totals**, choose a source before the first read. GymTracker remembers it on this phone separately for local mode and each signed-in account. Changing sources clears the preview and leaves previously shared updates unchanged.
+In **Social → Friends → My health totals**, choose a source before the first read. GymTracker remembers it on this phone separately for local mode and each signed-in account. Changing sources clears the preview and leaves previously shared updates unchanged.
 
 - **Garmin Connect only** restricts both aggregates to Health Connect records written by Garmin Connect. Enable sharing in Garmin Connect on Android 14 or later and sync the watch before refreshing. Missing records stay blank. Watch totals may differ due to sync timing and reporting windows.
 - **Health Connect** uses Android's combined, prioritized totals. Neither mode needs Garmin API credentials.
-
-Tap the red heart in the header. On a Forerunner 265, hold UP, choose Health & Wellness → Wrist Heart Rate → Broadcast Heart Rate and start broadcasting. Choose **Scan for sensors**, grant Nearby devices access and select the watch. Android 11 and earlier require location permission for Bluetooth scanning.
-
-The original Venu broadcasts over ANT+. For that model, install the experimental [GymTracker Connect IQ companion](../garmin/README.md), sync with Garmin Connect, then tap **Find Garmin watches** and select the Venu. Open GymTracker on the watch and keep both screens active. A standard Bluetooth heart rate strap works independently. See [Garmin's compatibility list](https://support.garmin.com/en-GB/?faq=Zj1947s6pqAHzBCAhLhrC9).
-
-For testing, turn off the broadcast and check the number clears within ten seconds of the last packet. Disconnect, background the app or leave the screen to stop monitoring. Only the last 60 readings are held in memory. No heart rate goes to the server or friends.

@@ -41,7 +41,8 @@ class HealthPrivacy : ComponentActivity() {
                     verticalArrangement = Arrangement.spacedBy(20.dp)) {
                     Heading("Health Connect privacy")
                     Text(disclosure)
-                    Text("Choose Garmin Connect only or the combined Health Connect total. Live Bluetooth readings are shown temporarily and are never uploaded.")
+                    Text("Nutrition is optional. GymTracker reads daily calories, protein, fat and carbohydrates from MyFitnessPal through Health Connect. Weight entries are saved on this phone. Neither is shared with friends or groups.")
+                    Text("Choose Garmin Connect only or the combined Health Connect total.")
                     Text(sharing)
                     Text("Group sync sends up to 28 days of selected daily totals per sync. Current and future group members can see shared history. Disable each metric in the group to delete its history, or leave the group.")
                     Text("To delete your shared update, go to Friends and choose Stop sharing. Manage read access in Health Connect settings. GymTracker does not write health data.")
